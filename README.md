@@ -1,10 +1,12 @@
 # Phantom Blade Zero · Boss Replay Enhanced
 
-**PBZ Boss Replay Enhanced 4.3.3** builds on **Boss Replay 4.3.1**, created by **Xxorisuuu**. The original mod introduced the replay system, bell menu, arena selection, challenges, and records. [Original Boss Replay release on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/1237)
+**PBZ Boss Replay Enhanced** builds on **Boss Replay 4.3.1**, created by **Xxorisuuu**. The original mod introduced the replay system, bell menu, arena selection, challenges, and records. [Original Boss Replay release on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/1237)
 
 Xxorisuuu granted permission to modify Boss Replay, use AI-assisted development, and distribute this unofficial enhanced version on GitHub and Nexus Mods.
 
-[View Boss Replay Enhanced on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/2050) · [Download the current Main File](https://www.nexusmods.com/phantombladezero/mods/2050?tab=files)
+[Download the latest GitHub release](https://github.com/KarimEssac/Phantom-Blade-Zero-BossReplay-Enhanced/releases/latest) · [View Boss Replay Enhanced on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/2050) · [Download on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/2050?tab=files)
+
+GitHub v4.3.4 packages the changes first published on Nexus Mods as v4.3.3.
 
 ## Installation
 
@@ -12,8 +14,8 @@ You need the Steam version of Phantom Blade Zero and a UE4SS build configured fo
 
 1. Close the game. In your Steam Library, right-click **Phantom Blade Zero**, then choose **Manage → Browse local files**.
 2. If you still need UE4SS, extract the contents of its ZIP into `platform/steam/` beside the large `PBZ.exe`. This puts `dwmapi.dll` and the `ue4ss` folder beside the executable. [Detailed UE4SS installation guide](https://www.nexusmods.com/phantombladezero/mods/13?tab=description)
-3. On the Nexus Mods **Files** tab, choose **Manual Download** under **Main Files**. Extract the ZIP into `platform/steam/ue4ss/Mods/`. The ZIP already contains the `BossReplay` folder. [Boss Replay Enhanced download page](https://www.nexusmods.com/phantombladezero/mods/2050?tab=files)
-4. Start the game and rest at a bell. Choose **Replay a boss**. To confirm the mod loaded, look for `[BossReplay] Loaded v4.3.3` in `platform/steam/ue4ss/UE4SS.log`.
+3. Download the GitHub release ZIP or choose **Manual Download** under **Main Files** on Nexus Mods. Extract the ZIP into `platform/steam/ue4ss/Mods/`. The ZIP already contains the `BossReplay` folder.
+4. Start the game and rest at a bell. Choose **Replay a boss**. To confirm the mod loaded, look for `[BossReplay] Loaded` and the version you installed in `platform/steam/ue4ss/UE4SS.log`.
 
 Check that the extracted files match this layout.
 

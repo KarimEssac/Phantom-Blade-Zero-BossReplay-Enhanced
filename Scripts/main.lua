@@ -17,7 +17,7 @@ local Find     = require('find')
 local okMusic, MusicData = pcall(require, 'music')
 if not okMusic or type(MusicData) ~= 'table' then MusicData = {} end
 
-local VERSION = '4.3.3'
+local VERSION = '4.3.4'
 local YUCONG_PHASES = { 'BP_Monster_YuCong_P1', 'BP_Monster_YuCong', 'BP_Monster_YuCong_Bing' }
 
 -- Bosses whose arena is in the prologue level (PBZ_WP_ZhuLinGuWu) are fought in another open arena
