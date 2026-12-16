@@ -1,0 +1,18 @@
+# Per-player options, records and local diagnostics
+/codex_hidden.txt
+/difficulty.txt
+/options.txt
+/performance.txt
+/performance.request
+/records.txt
+/story_stats.txt
+/dev.txt
+/Scripts/dev.lua
+*.log
+*.bak
+*.zip
+
+# Keep the local installation out of the documentation repository.
+/Scripts/
+/enabled.txt
+/README.txt
