@@ -1,8 +1,18 @@
 # Phantom Blade Zero · Boss Replay Enhanced
 
-An unofficial enhancement of [**Boss Replay – Fight Any Boss Again From The Bell Menu**](https://www.nexusmods.com/phantombladezero/mods/1237) by **Xxorisuuu** on Nexus Mods. The original author created the replay system, bell menu, arena selection, challenges, and records. This project builds on **Boss Replay 4.3.1** and documents the changes in the **4.3.3 enhanced build**.
+**PBZ Boss Replay Enhanced 4.3.3** builds on **Boss Replay 4.3.1**, created by **Xxorisuuu**. The original mod introduced the replay system, bell menu, arena selection, challenges, and records. [Original Boss Replay release on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/1237)
 
-This repository contains the enhancement notes. Get the original mod from [Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/1237?tab=files). The original release does not include all the changes below.
+Xxorisuuu granted permission to modify Boss Replay, use AI-assisted development, and distribute this unofficial enhanced version on GitHub and Nexus Mods.
+
+## Installation
+
+Requires the Steam version of Phantom Blade Zero with UE4SS installed. The mod was tested with UE4SS 4.0.0.
+
+1. Download and extract the [source ZIP](https://github.com/KarimEssac/PBZ-Boss-Replay-Enhanced/archive/refs/heads/main.zip).
+2. Close the game. Copy `Scripts/` and `enabled.txt` into `platform/steam/ue4ss/Mods/BossReplay/` in your game folder. Create `BossReplay` if needed. If upgrading, merge the files into your existing folder so your local options and records stay in place.
+3. Restart the game, rest at a bell, and choose **Replay a boss**. Look for `[BossReplay] Loaded v4.3.3` in `platform/steam/ue4ss/UE4SS.log` to confirm the version.
+
+The download includes the default configuration in `Scripts/config.lua`. If you customized that Lua file, back it up before upgrading and reapply your changes afterward.
 
 ## New features
 

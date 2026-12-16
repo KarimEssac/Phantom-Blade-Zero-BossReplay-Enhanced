@@ -5,6 +5,7 @@
 /performance.txt
 /performance.request
 /records.txt
+/records.txt.tmp
 /story_stats.txt
 /dev.txt
 /Scripts/dev.lua
@@ -12,7 +13,5 @@
 *.bak
 *.zip
 
-# Keep the local installation out of the documentation repository.
-/Scripts/
-/enabled.txt
+# Local copy of the mod guide
 /README.txt
