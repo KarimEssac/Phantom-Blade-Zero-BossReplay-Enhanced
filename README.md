@@ -6,13 +6,23 @@ Xxorisuuu granted permission to modify Boss Replay, use AI-assisted development,
 
 ## Installation
 
-Requires the Steam version of Phantom Blade Zero with UE4SS installed. The mod was tested with UE4SS 4.0.0.
+You need the Steam version of Phantom Blade Zero and a UE4SS build configured for the game. BossReplay was tested with UE4SS 4.0.0. [Download UE4SS for Phantom Blade Zero on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/13?tab=files)
 
-1. Download and extract the [source ZIP](https://github.com/KarimEssac/PBZ-Boss-Replay-Enhanced/archive/refs/heads/main.zip).
-2. Close the game. Copy `Scripts/` and `enabled.txt` into `platform/steam/ue4ss/Mods/BossReplay/` in your game folder. Create `BossReplay` if needed. If upgrading, merge the files into your existing folder so your local options and records stay in place.
-3. Restart the game, rest at a bell, and choose **Replay a boss**. Look for `[BossReplay] Loaded v4.3.3` in `platform/steam/ue4ss/UE4SS.log` to confirm the version.
+1. Close the game. In your Steam Library, right-click **Phantom Blade Zero**, then choose **Manage → Browse local files**.
+2. If you still need UE4SS, extract the contents of its ZIP into `platform/steam/` beside the large `PBZ.exe`. This puts `dwmapi.dll` and the `ue4ss` folder beside the executable. [Detailed UE4SS installation guide](https://www.nexusmods.com/phantombladezero/mods/13?tab=description)
+3. Open `platform/steam/ue4ss/Mods/` and extract the Boss Replay Enhanced release ZIP into it. The ZIP already contains the `BossReplay` folder. [Download Boss Replay Enhanced v4.3.3](https://github.com/KarimEssac/PBZ-Boss-Replay-Enhanced/releases/download/v4.3.3/PBZ-Boss-Replay-Enhanced-v4.3.3.zip)
+4. Start the game and rest at a bell. Choose **Replay a boss**. To confirm the mod loaded, look for `[BossReplay] Loaded v4.3.3` in `platform/steam/ue4ss/UE4SS.log`.
 
-The download includes the default configuration in `Scripts/config.lua`. If you customized that Lua file, back it up before upgrading and reapply your changes afterward.
+Check that the extracted files match this layout.
+
+```text
+platform/steam/ue4ss/Mods/BossReplay/enabled.txt
+platform/steam/ue4ss/Mods/BossReplay/Scripts/main.lua
+```
+
+**Upgrading?** Merge the archive into the existing `BossReplay` folder to keep your options and records. If you edited `Scripts/config.lua`, back it up first and reapply your changes after upgrading.
+
+**Uninstalling?** Close the game and remove the `BossReplay` folder from `Mods`. Back up `records.txt` first if you want to keep your replay records.
 
 ## New features
 
