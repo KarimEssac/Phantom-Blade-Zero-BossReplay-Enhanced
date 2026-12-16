@@ -29,7 +29,7 @@ M.onFocus = nil      -- function(entry or nil): boss preview
 M.onPick = nil       -- function(startRow, bellMenu)
 M.difficultyItem = nil -- function() -> { text=, fn= }: first button of the region list
 M.rushItem = nil       -- function(region or nil) -> { text=, fn(bellMenu) } or nil: boss rush entry
-M.optionItems = nil    -- function() -> { {text=, fn=} }: the Options page (each press switches one)
+M.optionItems = nil    -- function(section) -> list of toggles or submenu entries
 M.challengeItems = nil -- function() -> { {text=, fn(bellMenu)} }: daily challenge, random boss, rush
 M.recordItems = nil    -- function() -> { {text=, fn(bellMenu)} }: best times, fastest first
 M.onOpen = nil       -- function(): the bell menu just opened (labels are refreshed here)
@@ -407,15 +407,31 @@ function M.showPaged(items, back, page, mode)
   showList(list)
 end
 
--- Options: pressing an item switches it and keeps the selection on it.
-function M.showOptions(focusIndex)
+-- Keep Back focused so a second press cannot accept the story risk by accident.
+function M.confirmRisk(label, proceed)
+  local back = S.mode == 'records' and M.showRecords or M.showBosses
+  S.mode = 'confirm'
+  showList({
+    { text = M.labels.back, fn = back },
+    { text = label, fn = function() proceed(bellMenu()) end },
+  })
+end
+
+-- Stay on a toggle after changing it. Back returns focus to the submenu entry.
+function M.showOptions(focusIndex, section, parentIndex)
   S.mode = 'options'
   local items = {}
-  local ok, opts = pcall(M.optionItems)
+  local ok, opts = pcall(M.optionItems, section)
   for i, o in ipairs(ok and opts or {}) do
-    items[#items + 1] = { text = o.text, fn = function() pcall(o.fn); M.showOptions(i) end }
+    items[#items + 1] = { text = o.text, fn = function()
+      if o.section then M.showOptions(1, o.section, i); return end
+      pcall(o.fn)
+      M.showOptions(i, section, parentIndex)
+    end }
   end
-  items[#items + 1] = { text = M.labels.back, fn = function() M.showRegions() end }
+  items[#items + 1] = { text = M.labels.back, fn = function()
+    if section then M.showOptions(parentIndex) else M.showRegions() end
+  end }
   showList(items, focusIndex)
 end
 

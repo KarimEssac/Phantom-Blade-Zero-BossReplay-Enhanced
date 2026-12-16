@@ -87,12 +87,27 @@ function M.find(spawnerId, previousId)
   end
   if plural then add('Seqs' .. num, 'Seqs' .. num) end
   add('Seq' .. num, 'Seq' .. num)
+  local mountain = spawnerId == 'MBoss02_Seq094' and previousId == 'MBoss_Seq093'
   for _, path in ipairs(candidates) do
     local name = path:match('([^%.]+)$')
     if BLOCKED[name] then return nil end
     local seq = loadAsset(path)
-    if seq and (tagCount(seq, spawnerId) > 0 or tagCount(seq, 'NoBind_' .. spawnerId) > 0) then
+    -- A standalone transformation using cinematic doubles can lack a live binding.
+    if seq and ((mountain and name == 'Seq094') or tagCount(seq, spawnerId) > 0 or tagCount(seq, 'NoBind_' .. spawnerId) > 0) then
       return { path = path, tag = spawnerId }
+    end
+  end
+  if mountain then
+    -- A renamed scene loaded with the mountain must explicitly bind this phase.
+    -- Never substitute the neighboring intro or victory sequence.
+    for _, seq in ipairs(FindAllOf('LevelSequence') or {}) do
+      local path = Find.pathOf(seq)
+      local name = path and path:match('%.([^%.:]+)$')
+      if name and not BLOCKED[name] and path:sub(1, #GEN) == GEN and name:match('^Seq')
+        and not name:match('^Seq093') and not name:match('^Seq095')
+        and (tagCount(seq, spawnerId) > 0 or tagCount(seq, 'NoBind_' .. spawnerId) > 0) then
+        return { path = path, tag = spawnerId }
+      end
     end
   end
   return nil
@@ -160,7 +175,7 @@ local function summitCast(seq)
   return meng, zuo
 end
 
-function M.mengHuaEnding(primary)
+local function zuoShangScene(primary)
   local fallback
   for _, num in ipairs({ primary, 's023', '148+' }) do
     local info = M.byNumber(num)
@@ -175,6 +190,16 @@ function M.mengHuaEnding(primary)
   end
   print('[BossReplay] Summit cast unconfirmed, using ' .. (fallback and fallback.path or 'no ending') .. '\n')
   return fallback
+end
+
+-- Seq148 is Meng Hua's own post-fight scene. The cast check selects the
+-- subsequent branch, so it must not replace the scene of her rising.
+function M.mengHuaEnding(primary)
+  local rise = M.byNumber('148')
+  local finish = zuoShangScene(primary)
+  if not rise then return finish end
+  if finish and finish.path ~= rise.path then rise.nextEnding = finish end
+  return rise
 end
 
 -- Most sequences have a Seqs subfolder. Combined sequences can sit directly in their folder.
@@ -781,7 +806,10 @@ function M.tick(h)
   end
   pcall(tickCharacters, h)
   if not h.finalePrompts then pcall(tickQTE, h) end
-  if h.qte then h.skipRequested = nil else pcall(tickSkip, h) end
+  if h.waitSkipRelease then
+    h.skipRequested = nil
+    if not skipHeld() then h.waitSkipRelease = nil end
+  elseif h.qte then h.skipRequested = nil else pcall(tickSkip, h) end
   if h.skipRequested then h.skipRequested = false; M.skip(h); return end
   if not h.lines or #h.lines == 0 then return end
   local p = live('LevelSequencePlayer', h.player); if not p then return end

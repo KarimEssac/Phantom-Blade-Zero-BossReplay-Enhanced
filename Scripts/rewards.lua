@@ -131,7 +131,7 @@ function M.grant(sources, finalRow, findCombatRow, log)
   -- These branches pay for defeating the entire group, never for killing a single member.
   if finalRow == 'BP_Monster_YuCong_Bing' and sources.BP_Monster_YuCong_Bing
     and sources.BP_Monster_YuCong_HunDun and sources.BP_Monster_YuCong_WuLi then
-    add(loot.main, 'CiGuHunDun', 1, true) -- Freezing Chaos, including phase practice
+    add(loot.main, 'CiGuHunDun', 1, true) -- Freezing Chaos
     add(loot.props, 'TU_150022', 1, true) -- Chaos Iron Fragment II
   elseif finalRow == 'BP_Monster_Yuu' and sources.BP_Monster_Yuu and sources.BP_Monster_TieGui then
     add(loot.main, 'LuanYing', 1, true)

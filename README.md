@@ -28,9 +28,10 @@ platform/steam/ue4ss/Mods/BossReplay/Scripts/main.lua
 
 ## New features
 
-- **Phase checkpoints and medicine refills.** Turn on **Replay a boss → Options → Phase checkpoints**. Once you reach phase two, choose **Retry** after a defeat to restart that phase with full health and both equipped medicines refilled to their upgraded limits. This also works for later phases. The original **Practice: start at the last phase** option still lets you jump straight to phase two in a two-phase fight.
+- **Fight HUD.** Open **Replay a boss → Options → Fight HUD** to switch **Fight timer** and **Hit counter** on or off independently. Hiding the timer also hides your personal best during combat. Both stats still appear in your results. The switches leave records, medals, and Hitless mode unchanged.
+- **Phase checkpoints and medicine refills.** The defeat dialog waits one second so a combat input is less likely to select an option. **Retry** restores full health and refills both equipped medicines to their upgraded limits, including the counts shown on the HUD. Turn on **Replay a boss → Options → Phase checkpoints** to retry the phase you reached. With checkpoints off, Retry starts from phase one.
 - **Weapon revivals.** Eligible revival abilities, including Infernal Rouge’s Bloodline Rebirth and the revival from Inanis’ Radiant Fan, can activate before the defeat screen appears.
-- **Ironmask Assassin.** The Mountain of Imprisonment list now includes the quest duel between Kui Yanyan and Jade-Face. Choosing to fight the assassin during *Ledger of Atonement* unlocks the replay. It uses the boss variant and his original arena.
+- **Ironmask Assassin.** The Mountain of Imprisonment list now includes the quest duel between Kui Yanyan and Jade-Face. Choosing to fight the assassin during *Ledger of Atonement* unlocks the replay. If the duel is still locked, select **Fight anyway (may block the quest)** for a single replay. **This can block quest progress.** Back up your save first. The override does not unlock other bosses or add Ironmask to challenges.
 - **Optional item drops.** Turn on **Enable item dropping** to receive combat loot and supported boss rewards after a win. Phase-specific drops require completing the relevant phase. This option is off by default.
 
 ## Bug fixes and improvements
@@ -49,7 +50,8 @@ platform/steam/ue4ss/Mods/BossReplay/Scripts/main.lua
 | **Wide arenas** | The invisible outer wall now starts at a 50 m minimum radius, up from 28 m. It expands to clear detected gates and the player’s starting position. |
 | **Yu Cong (No. 34, Twisted Puppet)** | Restored icy Mirrorwood with winter lighting, sky, and fog. One entry now handles the full fight. Equip **Blazing Edge** for the third phase against all three forms together. |
 | **Bai Chilian, Lady of the Twin Serpents** | Restored her unfrozen courtyard and pink-cloud sky in both phases. Leaving the replay restores the previous weather. |
-| **Huangxing** | Phase two moves to the upper mountain arena with a short camera transition when needed. Health, time, and checkpoints carry over. If the upper floor fails to load, combat continues below. |
+| **Lei Dang** | Dodging his red-eye attack at 20% health or less advances the fight without another hit. Phase two starts once the transformation scene finishes or you skip it. |
+| **Huangxing** | The camera pans up while the upper arena loads. The mod plays the Phase 2 scene when it can find it and shows a camera view of Huangxing otherwise. Health, time, and checkpoints carry over. If the upper floor fails to load, combat continues below. |
 | **Mu Xiaokui** | Iron Fiend and Jade Dancer remain in her third phase. Their separate Village of Lu entries have been removed. |
 
 ### Cutscenes
@@ -59,8 +61,8 @@ Skipping a scene now applies the remaining changes to the arena and boss before 
 <details>
 <summary>Ending changes for Meng Hua and Zuo Shang · spoilers</summary>
 
-- Meng Hua’s replay selects the true-ending sequence featuring Zuo Shang.
-- Zuo Shang’s transformation loads the shattered pavilion. The finale refreshes Mount Soulrend’s sky and lighting as the cinematic camera moves.
+- Meng Hua’s replay plays her rising scene before the ending with Zuo Shang. Skipping the first scene advances to the second. Release the skip button before holding it again to skip the second scene.
+- Zuo Shang’s transformation loads the shattered pavilion. The finale switches to Mount Soulrend’s weather for the summit shots and corrects lingering red sky and fog toward the good ending’s blue-gray palette. Leaving or skipping the scene restores the previous colors.
 - The finishing duel keeps the camera moving while waiting for input and completes all six prompts before showing the victory screen.
 
 </details>
@@ -71,7 +73,7 @@ Skipping a scene now applies the remaining changes to the arena and boss before 
 | --- | --- |
 | Open the replay menu | Rest at a bell and select **Replay a boss** |
 | Retry from a phase checkpoint | Choose **Retry** after defeat with **Phase checkpoints** enabled |
-| Restart the current fight | **F8** |
+| Restart from phase one | **F8** |
 | Return to the bell | **F7** |
 
 ## Credits

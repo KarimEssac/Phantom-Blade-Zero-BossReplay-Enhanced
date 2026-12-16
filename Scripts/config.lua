@@ -14,11 +14,11 @@ return {
   -- These options are also switched in game (region list -> Options); the choice is kept in
   -- BossReplay\options.txt. These are only the starting values when that file does not exist.
   PlayIntroCutscenes  = true,   -- play the boss's own intro cutscene when the fight starts (not on retries)
-  ShowTimer           = true,   -- fight clock at the top of the screen; best times are kept in records.txt
+  ShowTimer           = true,   -- fight time and personal best on the replay HUD
+  ShowHits            = true,   -- hits taken on the replay HUD
   ExecuteOnGuardBreak = false,  -- every boss can be executed as soon as its guard (poise) breaks
   HitlessMode         = false,  -- one hit taken = defeat (Retry / Back); no-hit wins are counted in records.txt
-  PracticeLastPhase   = false,  -- a boss picked from the list starts at its last phase (practice phase 2)
-  PhaseCheckpoints    = false,  -- after defeat, retry the reached phase with full HP and medicine charges
+  PhaseCheckpoints    = false,  -- retry the reached phase after defeat; all defeat retries restore HP and medicines
   ArenaMode           = 'own',  -- 'own': each boss in its own arena; 'random': in a random boss's arena;
                                 -- 'choose': pick the arena after the boss (own, random, or any boss's arena)
   -- Bosses whose arena is in the prologue level are fought in this boss's arena instead: travelling to

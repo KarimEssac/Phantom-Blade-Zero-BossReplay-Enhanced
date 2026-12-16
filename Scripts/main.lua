@@ -248,7 +248,9 @@ local LABELS = {
     keys = '%s: restart the fight  -  %s: leave', restart = 'Restarting the fight...',
     dTitle = 'Defeat', dBody = 'Retry the fight against %s?\nOtherwise you go back to the bell.',
     dCheckpoint = 'Retry phase %d against %s with full health and medicines?\nOtherwise you go back to the bell.',
+    optHUD = 'Fight HUD', optHits = 'Hit counter: %s',
     optCheckpoint = 'Phase checkpoints: %s',
+    ironRisk = 'Quest risk', ironPlay = 'Fight anyway (may block the quest)',
     optDrops = 'Enable item dropping: %s',
     diff = 'Difficulty: %s', diffMult = '  (HP x%s, damage x%s)',
     d_story = 'Story', d_hard = 'Hard', d_veryhard = 'Very hard', d_legend = 'Legendary', d_nightmare = 'Nightmare', d_inferno = 'Inferno', d_abyss = 'Abyss',
@@ -264,7 +266,7 @@ local LABELS = {
     hits = 'Hits taken: %d', nohit = 'No hit!', optHitless = 'Hitless (one hit = defeat): %s', hitlessFail = 'Hit taken: hitless attempt failed.',
     chal = 'Challenges', daily = 'Daily challenge: %s  -  %s', random = 'Random boss', pbTimer = 'best %s',
     stats = 'Wins %d / %d attempts', nohitWins = 'No-hit wins: %d',
-    recs = 'My records', recLine = '%s   %s   (%d wins)', noRecs = 'No record yet', hitsHud = 'hits %d', modHitless = 'Hitless', modExec = 'Executions', optLast = 'Practice: start at the last phase: %s', modLast = 'Last phase',
+    recs = 'My records', recLine = '%s   %s   (%d wins)', noRecs = 'No record yet', hitsHud = 'hits %d', modHitless = 'Hitless', modExec = 'Executions',
     optArena = 'Arena: %s', arena_own = "the boss's own", arena_random = 'random', arena_choose = 'chosen each time',
     arenaOwn = "The boss's own arena", arenaRandom = 'Random arena', arenaChoose = 'Choose an arena for %s', arenaPick = 'Fight here',
     arenaIn = 'Arena of %s', medal = 'Medal: %s', medalNew = '  -  New medal!', m_3 = 'Gold', m_2 = 'Silver', m_1 = 'Bronze',
@@ -292,10 +294,12 @@ local LABELS = {
     hits = 'Coups reçus : %d', nohit = 'Aucun coup reçu !', optHitless = 'Sans coup (un coup = défaite) : %s', hitlessFail = 'Touché : tentative sans coup échouée.',
     chal = 'Défis', daily = 'Défi du jour : %s  -  %s', random = 'Boss au hasard', pbTimer = 'record %s',
     stats = 'Victoires %d / %d tentatives', nohitWins = 'Victoires sans coup : %d',
-    recs = 'Mes records', recLine = '%s   %s   (%d victoires)', noRecs = 'Aucun record pour le moment', hitsHud = 'coups %d', modHitless = 'Sans coup', modExec = 'Exécutions', optLast = 'Entraînement : commencer à la dernière phase : %s', modLast = 'Dernière phase',
+    recs = 'Mes records', recLine = '%s   %s   (%d victoires)', noRecs = 'Aucun record pour le moment', hitsHud = 'coups %d', modHitless = 'Sans coup', modExec = 'Exécutions',
     optArena = 'Arène : %s', arena_own = 'celle du boss', arena_random = 'au hasard', arena_choose = 'au choix à chaque fois',
     dCheckpoint = 'Reprendre la phase %d contre %s avec toute votre santé et vos remèdes ?\nSinon, retour à la cloche.',
+    optHUD = 'Affichage du combat', optHits = 'Coups reçus : %s',
     optCheckpoint = 'Points de reprise par phase : %s',
+    ironRisk = 'Risque pour la quête', ironPlay = 'Combattre quand même (risque de bloquer la quête)',
     optDrops = 'Butin des boss : %s',
     arenaOwn = "L'arène du boss", arenaRandom = 'Arène au hasard', arenaChoose = 'Choisissez une arène pour %s', arenaPick = 'Combattre ici',
     arenaIn = 'Arène de %s', medal = 'Médaille : %s', medalNew = '  -  Nouvelle médaille !', m_3 = 'Or', m_2 = 'Argent', m_1 = 'Bronze',
@@ -323,10 +327,12 @@ local LABELS = {
     hits = '受击次数：%d', nohit = '无伤！', optHitless = '无伤模式（受击即失败）：%s', hitlessFail = '受到攻击：无伤挑战失败。',
     chal = '挑战', daily = '每日挑战：%s  -  %s', random = '随机首领', pbTimer = '最佳 %s',
     stats = '胜利 %d / 尝试 %d', nohitWins = '无伤胜利：%d',
-    recs = '我的纪录', recLine = '%s   %s（胜利 %d）', noRecs = '暂无纪录', hitsHud = '受击 %d', modHitless = '无伤', modExec = '处决', optLast = '练习：从最后阶段开始：%s', modLast = '最后阶段',
+    recs = '我的纪录', recLine = '%s   %s（胜利 %d）', noRecs = '暂无纪录', hitsHud = '受击 %d', modHitless = '无伤', modExec = '处决',
     optArena = '战场：%s', arena_own = '首领原本的战场', arena_random = '随机', arena_choose = '每次选择',
     dCheckpoint = '生命和药品会补满。要重试第%d阶段的%s吗？\n取消则返回铃铛。',
+    optHUD = '战斗界面', optHits = '受击次数：%s',
     optCheckpoint = '阶段检查点：%s',
+    ironRisk = '可能影响任务', ironPlay = '仍然挑战（可能导致任务无法继续）',
     optDrops = '启用首领物品掉落：%s',
     arenaOwn = '首领原本的战场', arenaRandom = '随机战场', arenaChoose = '为%s选择战场', arenaPick = '在此战斗',
     arenaIn = '%s的战场', medal = '奖牌：%s', medalNew = '  -  新奖牌！', m_3 = '金', m_2 = '银', m_1 = '铜',
@@ -354,10 +360,12 @@ local LABELS = {
     hits = '受擊次數：%d', nohit = '無傷！', optHitless = '無傷模式（受擊即失敗）：%s', hitlessFail = '受到攻擊：無傷挑戰失敗。',
     chal = '挑戰', daily = '每日挑戰：%s  -  %s', random = '隨機首領', pbTimer = '最佳 %s',
     stats = '勝利 %d / 嘗試 %d', nohitWins = '無傷勝利：%d',
-    recs = '我的紀錄', recLine = '%s   %s（勝利 %d）', noRecs = '暫無紀錄', hitsHud = '受擊 %d', modHitless = '無傷', modExec = '處決', optLast = '練習：從最後階段開始：%s', modLast = '最後階段',
+    recs = '我的紀錄', recLine = '%s   %s（勝利 %d）', noRecs = '暫無紀錄', hitsHud = '受擊 %d', modHitless = '無傷', modExec = '處決',
     optArena = '戰場：%s', arena_own = '首領原本的戰場', arena_random = '隨機', arena_choose = '每次選擇',
     dCheckpoint = '生命與藥品會補滿。要重試第%d階段的%s嗎？\n取消則返回鈴鐺。',
+    optHUD = '戰鬥介面', optHits = '受擊次數：%s',
     optCheckpoint = '階段檢查點：%s',
+    ironRisk = '可能影響任務', ironPlay = '仍然挑戰（可能導致任務無法繼續）',
     optDrops = '啟用首領物品掉落：%s',
     arenaOwn = '首領原本的戰場', arenaRandom = '隨機戰場', arenaChoose = '為%s選擇戰場', arenaPick = '在此戰鬥',
     arenaIn = '%s的戰場', medal = '獎牌：%s', medalNew = '  -  新獎牌！', m_3 = '金', m_2 = '銀', m_1 = '銅',
@@ -617,9 +625,9 @@ function S.blazingEdgeEquipped()
   return ok and equipped == true
 end
 
-function S.yucongAttempt(practice, checkpoint)
+function S.yucongAttempt(checkpoint)
   local total = S.blazingEdgeEquipped() and 3 or 2
-  local idx = checkpoint and math.min(checkpoint.idx, total) or (practice and total or 1)
+  local idx = checkpoint and math.min(checkpoint.idx, total) or 1
   return YUCONG_PHASES[idx], idx, total
 end
 
@@ -1220,7 +1228,7 @@ local OPT_FILE = MOD_DIR and (MOD_DIR .. '/options.txt')
 -- arena = 'own' (the boss's own arena), 'random' (any boss's arena) or 'choose' (picked after the boss)
 local ARENA_MODES = { own = true, random = true, choose = true }
 local OPT = { intro = C.PlayIntroCutscenes ~= false, timer = C.ShowTimer ~= false, exec = C.ExecuteOnGuardBreak == true,
-  hitless = C.HitlessMode == true, last = C.PracticeLastPhase == true, checkpoint = C.PhaseCheckpoints == true,
+  hits = C.ShowHits ~= false, hitless = C.HitlessMode == true, checkpoint = C.PhaseCheckpoints == true,
   drops = false,
   arena = ARENA_MODES[C.ArenaMode] and C.ArenaMode or 'own' }
 
@@ -1243,24 +1251,28 @@ end
 
 function S.refillMedicine()
   local ok, detail = S.recovery.refillMedicine()
-  if not ok then log('checkpoint medicine refill failed: ' .. tostring(detail))
-  elseif detail then log('checkpoint medicines: ' .. detail) end
+  if not ok then log('retry medicine refill failed: ' .. tostring(detail))
+  elseif detail then log('retry medicines: ' .. detail) end
 end
 
 do
   local f = OPT_FILE and io.open(OPT_FILE, 'rb')
   if f then
+    local hasHits = false
     for line in f:lines() do
       local k, v = line:match('^(%w+)%s*=%s*(%w+)')
+      if k == 'hits' then hasHits = true end
       if k == 'arena' then if ARENA_MODES[v] then OPT.arena = v end
       elseif k and OPT[k] ~= nil then OPT[k] = (v == 'on') end
     end
     f:close()
+    -- In old settings timer=off hid the entire overlay.
+    if not hasHits and not OPT.timer then OPT.hits = false end
   end
 end
 local function saveOptions()
   local f = OPT_FILE and io.open(OPT_FILE, 'wb'); if not f then return end
-  for _, k in ipairs({ 'intro', 'timer', 'exec', 'hitless', 'last', 'checkpoint', 'drops' }) do f:write(k, '=', OPT[k] and 'on' or 'off', string.char(10)) end
+  for _, k in ipairs({ 'intro', 'timer', 'hits', 'exec', 'hitless', 'checkpoint', 'drops' }) do f:write(k, '=', OPT[k] and 'on' or 'off', string.char(10)) end
   f:write('arena=', OPT.arena, string.char(10))
   f:close()
 end
@@ -1606,8 +1618,8 @@ function S.refreshMirrorwoodWeather(sky, trip)
   apply()
 end
 
--- Some builds have no standalone Seq094. Frame the new arena with a temporary
--- camera, then blend back to the gameplay view before the AI can engage.
+-- The two arenas are 100 km apart vertically. Keep the lower view alive while
+-- the upper floor streams, then cut directly to the sequence or arena reveal.
 function S.finishMountainShot(tr)
   local shot = tr and tr.mountainShot
   if not shot then return end
@@ -1621,25 +1633,48 @@ function S.finishMountainShot(tr)
     if shot.look then pcall(function() pc:SetIgnoreLookInput(false) end) end
   end
   if cam then pcall(function() cam:K2_DestroyActor() end) end
+  local source = live(nil, shot.source)
+  if source then pcall(function() source:K2_DestroyActor() end) end
+end
+
+function S.mountainPan(tr)
+  local _, pc = player()
+  local view = pc.PlayerCameraManager
+  local pos, yaw = view:GetCameraLocation(), view:GetCameraRotation().Yaw
+  local target = Find.keep(pc:GetViewTarget())
+  local cam = spawnActor('/Script/Engine.CameraActor', pos.X, pos.Y, pos.Z, yaw)
+  local shot = { camera = Find.keep(cam), target = target }
+  tr.mountainShot = shot
+  cam:K2_SetActorRotation({ Pitch = 52, Yaw = yaw, Roll = 0 }, true)
+  -- Lock the outgoing view so the camera never follows the teleport.
+  pc:SetViewTargetWithBlend(cam, 1.65, 2, 2, true)
+  shot.move = pcall(function() pc:SetIgnoreMoveInput(true) end)
+  shot.look = pcall(function() pc:SetIgnoreLookInput(true) end)
+  local a = tr.arena
+  shot.source = Find.keep(newStreamer(a.x, a.y, a.z))
+  log('Huangxing: holding lower mountain view while streaming')
 end
 
 function S.mountainReveal(tr, t, pc)
   local shot = tr.mountainShot
-  if not shot then
+  if not shot or not shot.at then
     local a, s = tr.arena, tr.settle
     local yaw = math.atan(s.y - a.y, s.x - a.x)
     local x = a.x + 640 * math.cos(yaw) - 240 * math.sin(yaw)
     local y = a.y + 640 * math.sin(yaw) + 240 * math.cos(yaw)
     local angle = math.deg(math.atan(a.y - y, a.x - x))
-    local target = Find.keep(pc:GetViewTarget())
+    local wasBlack = not shot and not tr.introPlayed
+    local target = shot and shot.target or Find.keep(pc:GetViewTarget())
     local cam = spawnActor('/Script/Engine.CameraActor', x, y, tr.floorZ + 230, angle)
+    if shot then S.finishMountainShot(tr) end
     shot = { camera = Find.keep(cam), target = target, at = t }
     tr.mountainShot = shot
     cam:K2_SetActorRotation({ Pitch = -9, Yaw = angle, Roll = 0 }, true)
     pc:SetViewTargetWithBlend(cam, 0, 0, 0, false)
     shot.move = pcall(function() pc:SetIgnoreMoveInput(true) end)
     shot.look = pcall(function() pc:SetIgnoreLookInput(true) end)
-    fade(false, 0.65)
+    UI.blackout(pc, false)
+    if wasBlack then fade(false, 0.65) end
     log('Huangxing: phase two arena reveal')
   elseif t - shot.at >= 3.2 then
     return true
@@ -1839,8 +1874,11 @@ local function arrive()
   -- fades in; never for a borrowed arena (prologue bosses) or a retry
   tr.pendingIntro, tr.introPlayed = nil, nil
   if tr.mountainMove then
-    if not tr.mountainFallback then tr.pendingIntro = tr.cutFor[tr.row] end
-  elseif OPT.intro and C.PlayCutscenes ~= false and not a.borrowed and not tr.arenaRow and not tr.practice and not tr.retryPhase then
+    if not tr.mountainFallback and C.PlayCutscenes ~= false then
+      tr.pendingIntro = tr.cutFor[tr.row]
+      log('Huangxing: ' .. (tr.pendingIntro and ('transition ' .. tr.pendingIntro.path) or 'using arena camera transition'))
+    end
+  elseif OPT.intro and C.PlayCutscenes ~= false and not a.borrowed and not tr.arenaRow and not tr.retryPhase then
     local ok, info = pcall(Cut.find, Arenas[tr.row] and Arenas[tr.row].id)
     if ok and info then tr.pendingIntro = info; log('intro cutscene: ' .. info.path) end
   end
@@ -1919,8 +1957,8 @@ local function beginFight()
   local tr = S.trip
   local p, pc = player()
   if not tr.mountainMove then
-    if C.FullHealBeforeFight or tr.retryPhase then fullHeal(p) end
-    if tr.retryPhase then S.refillMedicine() end
+    if C.FullHealBeforeFight or tr.defeatRetry then fullHeal(p) end
+    if tr.defeatRetry then S.refillMedicine(); tr.defeatRetry = nil end
   end
   tr.dustBase = tr.dustBase or getDust()
   pcall(function() tr.daysBase = p.RemainingDays end)
@@ -1930,6 +1968,7 @@ local function beginFight()
   tr.fightAt = now()
   tr.phase = 'fight'
   S.refreshMirrorwoodWeather(tr.mirrorwoodSky, tr)
+  if tr.mountainMove and pc then UI.blackout(pc, false) end
   if not tr.mountainShot then fade(false, 0.8) end
   S.finishMountainShot(tr)
   tr.mountainMove = nil
@@ -1967,9 +2006,7 @@ local function randomArena(row)
 end
 
 -- arenaRow: fight in that boss's arena instead of the boss's own (arena option).
-local function startTrip(row, bm, fixedOrigin, arenaRow, checkpoint)
-  local practice = S.nextPractice
-  S.nextPractice = nil
+local function startTrip(row, bm, fixedOrigin, arenaRow, checkpoint, defeatRetry)
   if not Arenas[row] or (C.Unplayable or {})[row] then toast(L().noarena, 4); return end
   local chained = S.trip ~= nil
   if S.trip then endTrip(nil) end
@@ -2002,7 +2039,7 @@ local function startTrip(row, bm, fixedOrigin, arenaRow, checkpoint)
   if valid(bm) then pcall(function() bm:DeactivateWidget() end) end
   local first, idx, total = checkpoint and checkpoint.row or row, checkpoint and checkpoint.idx or 1, 1
   if row == YUCONG_PHASES[1] then
-    first, idx, total = S.yucongAttempt(practice, checkpoint)
+    first, idx, total = S.yucongAttempt(checkpoint)
     if checkpoint and checkpoint.idx ~= idx then checkpoint = { row = first, idx = idx, drops = checkpoint.drops } end
   else
     local r, seen = row, { [row] = true }
@@ -2022,7 +2059,8 @@ local function startTrip(row, bm, fixedOrigin, arenaRow, checkpoint)
   local dust0 = getDust(); if dust0 == 0 then dust0 = nil end
   if first == 'BP_Monster_MBossVariants' and not arenaRow then a = Arenas[first] end
   S.trip = { row = first, startRow = row, arena = a, phase = 'closing', t = now(), origin = origin,
-    idx = idx, total = total, retryPhase = checkpoint, practice = practice, arenaRow = arenaRow, dustBase = dust0,
+    idx = idx, total = total, retryPhase = checkpoint, defeatRetry = defeatRetry or checkpoint ~= nil,
+    arenaRow = arenaRow, dustBase = dust0,
     dropSources = OPT.drops and (checkpoint and checkpoint.drops or {}) or nil }
   -- remaining days too: some story flows around an arena take a day (ChangeDaysLeft)
   pcall(function() local p0 = player(); local d0 = p0 and p0.RemainingDays; if d0 and d0 > 0 then S.trip.days0 = d0 end end)
@@ -2234,13 +2272,11 @@ local function showVictory(tr)
     local splits = (not tr.retryPhase and tr.splits and #tr.splits > 1) and tr.splits or nil
     local res = Records.submit(fightKey(tr), t, hits, splits)
     log(string.format('%s defeated in %s, %d hits, medal %d%s', tr.startRow, Records.fmt(t), hits, res.medal, res.new and ' (new record)' or ''))
-    if OPT.timer then
-      timeLine = NL .. string.format(L().vTime, Records.fmt(t)) .. recordSuffix(res.new, res.prev)
-      -- the time of each phase, against your best for that phase
-      for i, s in ipairs(splits or {}) do
-        local b = res.prevSplits[i]
-        timeLine = timeLine .. NL .. string.format(L().split, i, Records.fmt(s)) .. (b and string.format(L().splitBest, Records.fmt(b)) or '')
-      end
+    -- HUD preferences do not remove the results from the victory dialog.
+    timeLine = NL .. string.format(L().vTime, Records.fmt(t)) .. recordSuffix(res.new, res.prev)
+    for i, s in ipairs(splits or {}) do
+      local b = res.prevSplits[i]
+      timeLine = timeLine .. NL .. string.format(L().split, i, Records.fmt(s)) .. (b and string.format(L().splitBest, Records.fmt(b)) or '')
     end
     timeLine = timeLine .. NL .. (hits == 0 and L().nohit or string.format(L().hits, hits))
     timeLine = timeLine .. NL .. string.format(L().medal, L()['m_' .. res.medal]) .. (res.medalNew and L().medalNew or '')
@@ -2342,7 +2378,7 @@ local function tickDefeat()
     local respawned = p and (p:GetAddress() ~= d.pawnAddr or t - d.t > 8)
     if not (p and levelName() and playerAlive(p) and respawned and not deathScreenActive()) then d.readyAt = nil; return end
     d.readyAt = d.readyAt or t
-    if t - d.readyAt < 0.5 then return end
+    if t - d.readyAt < 1 then return end
     showDeathScreensAgain(d)
     if pc then UI.blackout(pc, false) end
     if not d.menu then saveVeto(false); S.defeat = nil; return end
@@ -2356,7 +2392,7 @@ local function tickDefeat()
   saveVeto(false)
   if r == 'yes' then
     if d.checkpoint then S.daily = d.daily end
-    startTrip(d.row, nil, d.origin, d.arenaRow, d.checkpoint)
+    startTrip(d.row, nil, d.origin, d.arenaRow, d.checkpoint, true)
   elseif d.origin and d.origin.x and p then
     local l = p:K2_GetActorLocation()
     local far = levelName() ~= d.origin.lvl or (l.X - d.origin.x) ^ 2 + (l.Y - d.origin.y) ^ 2 > 3000 ^ 2
@@ -2469,8 +2505,8 @@ local function loseFight(tr, why)
   end
   local body = S.defeatBody(tr.startRow, tr.defeatCheckpoint)
   if why == 'hitless' then body = L().hitlessFail .. string.char(10) .. body end
-  tr.lost = Dialog.show(pc, 'yesno', L().dTitle, body)
-  if not tr.lost then returnToBell() end
+  -- Finish combat immediately, but let the last combat inputs pass before creating any buttons.
+  tr.defeatPrompt = { at = now() + 1, body = body }
 end
 
 -- The damage event carries cause tags even when a fire tick also lowers health.
@@ -2496,6 +2532,8 @@ end
 -- Health reached the lock floor, or (hitless mode) a counted hit was taken.
 local function checkFloor(tr, p)
   local fire, impact = tr.fireDamage, tr.impactDamage
+  local red = S.fight and S.fight.redEye
+  if red and impact then red.hit = true end
   tr.fireDamage, tr.impactDamage = nil, nil
   if not S.lockOn or tr.phase ~= 'fight' or tr.cut or not p then return end
   if tr.floorGrace and now() < tr.floorGrace then tr.lastHP = nil; return end -- the heal of a retry lands a frame later
@@ -2546,6 +2584,13 @@ end
 -- Reuse the normal streaming and landing checks for a change of elevation.
 -- Keep the trip, rewards, clock and original bell across the move.
 function S.moveMountainArena(tr, row, advancing)
+  if advancing and not tr.mountainFallback and C.PlayCutscenes ~= false then
+    local ok, err = pcall(S.mountainPan, tr)
+    if not ok then
+      S.finishMountainShot(tr)
+      log('Huangxing: lower camera unavailable: ' .. tostring(err))
+    end
+  end
   pcall(Arena.openFogDoors)
   Arena.removeWalls()
   tr.row, tr.arena = row, arenaOf(tr, row)
@@ -2555,7 +2600,7 @@ function S.moveMountainArena(tr, row, advancing)
   tr.landed, tr.pulled, tr.settle, tr.startSpot = nil, nil, nil, nil
   tr.fellFix, tr.fellAt, tr.isoAt = nil, nil, nil
   tr.phase, tr.t = 'mountain-fade', now()
-  fade(true, 0.45)
+  if not tr.mountainShot then fade(true, 0.45) end
   log('Huangxing: streaming ' .. tr.arena.id)
 end
 
@@ -2564,7 +2609,7 @@ local function retryInPlace(tr, checkpoint)
   local p = player()
   local row, idx, total = checkpoint and checkpoint.row or tr.startRow, checkpoint and checkpoint.idx or 1, tr.total
   if tr.startRow == YUCONG_PHASES[1] then
-    row, idx, total = S.yucongAttempt(tr.practice, checkpoint)
+    row, idx, total = S.yucongAttempt(checkpoint)
     if checkpoint and checkpoint.idx ~= idx then checkpoint = { row = row, idx = idx, drops = checkpoint.drops } end
   end
   despawnFight()
@@ -2589,10 +2634,9 @@ local function retryInPlace(tr, checkpoint)
   holdPlayer(false)
   S.clearRevives(tr, p)
   fullHeal(p)
-  if checkpoint then
-    S.refillMedicine()
-    if S.rush then S.rush.checkpoint = true end
-  end
+  if tr.phase == 'lost' then S.refillMedicine() end
+  if checkpoint and S.rush then S.rush.checkpoint = true end
+  tr.defeatPrompt = nil
   restoreDust(true)
   tr.row, tr.idx, tr.total = row, idx, total
   tr.retryPhase, tr.defeatCheckpoint = checkpoint, nil
@@ -2620,7 +2664,15 @@ local function tryRetry(tr, checkpoint)
   if not ok then log('retry failed: ' .. tostring(e)); returnToBell() end
 end
 
-local function tickLost(tr)
+local function tickLost(tr, pc, t)
+  local prompt = tr.defeatPrompt
+  if prompt then
+    if t < prompt.at then return end
+    tr.defeatPrompt = nil
+    tr.lost = Dialog.show(pc, 'yesno', L().dTitle, prompt.body)
+    if not tr.lost then returnToBell() end
+    return
+  end
   local r = Dialog.poll(tr.lost)
   if not r then return end
   tr.lost = nil
@@ -2677,6 +2729,31 @@ end
 local IN_ARENA = { settle = true, fight = true, won = true, lost = true, ['rush-next'] = true }
 local BLACK = { closing = false, fading = true, loading = true, streaming = true, settle = true,
   ['return-fade'] = true, ['return-loading'] = true, ['return-streaming'] = true, ['return-settle'] = true }
+
+function S.fightHUD(tr)
+  local c = tr.clock
+  if not (OPT.timer or OPT.hits) or not c or not (c.on or c.acc > 0) or tr.cut then return end
+  if tr.phase ~= 'fight' and tr.phase ~= 'won' and tr.phase ~= 'lost' and tr.phase ~= 'rush-next' then return end
+  local txt
+  if OPT.timer then
+    if S.rush then
+      local r = S.rush
+      local tag = r.endless and string.format(L().endlessTag, r.i - 1) or string.format(L().rushTag, r.i, #r.rows)
+      -- A stopped clock has already been added to the rush total.
+      txt = tag .. '   ' .. Records.fmt(r.acc + (c.on and c.acc or 0))
+    else
+      txt = Records.fmt(c.acc)
+      local key = fightKey(tr)
+      if tr.pbKey ~= key then tr.pbKey = key; local rec = Records.get(key); tr.pbBest = rec and rec.best end
+      if tr.pbBest then txt = txt .. '      ' .. string.format(L().pbTimer, Records.fmt(tr.pbBest)) end
+    end
+  end
+  if OPT.hits then
+    local hits = string.format(L().hitsHud, tr.hits or 0)
+    txt = txt and (txt .. '      ' .. hits) or hits
+  end
+  return txt
+end
 
 local function tickTrip()
   local tr = S.trip; if not tr then return end
@@ -2799,7 +2876,7 @@ local function tickTrip()
     if t - tr.t > 3 then nextRushBoss(); return end
 
   elseif tr.phase == 'lost' then
-    if tr.lost then tickLost(tr) else returnToBell() end
+    tickLost(tr, pc, t)
 
   elseif tr.phase == 'return-fade' then
     if t - tr.t > 0.5 then
@@ -2855,28 +2932,10 @@ local function tickTrip()
   -- fight clock (and its display)
   clockTick(tr, p)
   if pc then
-    local c = tr.clock
-    -- (never over a cutscene: 4.1 showed the clock on top of phase and ending cutscenes)
-    local show = OPT.timer and c and (c.on or c.acc > 0) and not tr.cut and (tr.phase == 'fight' or tr.phase == 'won' or tr.phase == 'lost' or tr.phase == 'rush-next')
-    if show then
-      local txt = Records.fmt(c.acc)
-      if not S.rush then
-        -- the record to beat, next to the clock
-        local key = fightKey(tr)
-        if tr.pbKey ~= key then tr.pbKey = key; local rec = Records.get(key); tr.pbBest = rec and rec.best end
-        if tr.pbBest then txt = txt .. '      ' .. string.format(L().pbTimer, Records.fmt(tr.pbBest)) end
-      end
-      if (tr.hits or 0) > 0 then txt = txt .. '      ' .. string.format(L().hitsHud, tr.hits) end
-      if S.rush then
-        local tag = S.rush.endless and string.format(L().endlessTag, S.rush.i - 1) or string.format(L().rushTag, S.rush.i, #S.rush.rows)
-        -- (a stopped clock was already added to the rush total: counted once)
-        txt = tag .. '   ' .. Records.fmt(S.rush.acc + (c.on and c.acc or 0))
-      end
+    local txt = S.fightHUD(tr)
+    if txt or S.hudShown then
       pcall(UI.timer, pc, txt)
-      S.timerShown = true
-    elseif S.timerShown then
-      pcall(UI.timer, pc, nil)
-      S.timerShown = false
+      S.hudShown = txt ~= nil
     end
   end
 
@@ -2955,7 +3014,19 @@ local function tickTrip()
   -- cutscene finished or skipped?
   if tr.cut and t - tr.cut.started > 1.0 and not Cut.isPlaying(tr.cut) then
     local skipped, pending = tr.cut.skipping, Cut.pendingToast
+    local follow = tr.pendingVictory and tr.cut.nextEnding
     pcall(Cut.cleanup, tr.cut, true); tr.cut = nil
+    -- Keep the original player position and health until the entire ending is over.
+    if follow and p then
+      local ok, h = pcall(Cut.play, follow, nil, p)
+      if ok and h then
+        tr.cut, tr.outroPlayed = h, follow.path
+        h.waitSkipRelease = skipped
+        log('ending cutscene: ' .. follow.path)
+        return
+      end
+      log('ending continuation failed: ' .. tostring(h))
+    end
     if tr.phase == 'fight' and S.openArenaLayers(tr) then tr.phaseLayerAt = t end
     pcall(afterCutscene, tr)
     if not tr.phaseLayerAt then S.refreshMirrorwoodWeather(tr.mirrorwoodSky, tr) end
@@ -3031,7 +3102,7 @@ local function tickTrip()
   end
 
   -- next phase
-  if tr.phase == 'fight' and tr.nextRow and t >= tr.nextAt then
+  if tr.phase == 'fight' and tr.nextRow and not tr.cut and t >= tr.nextAt then
     local row = tr.nextRow
     if row == 'BP_Monster_MBossVariants' and tr.startRow == 'BP_Monster_MBoss' and not tr.arenaRow then
       tr.phaseStartAcc = clockStop(tr)
@@ -3044,6 +3115,11 @@ local function tickTrip()
       tr.phaseLayerAt = S.openArenaLayers(tr, row) and t or nil
     end
     if not S.phaseLayersReady(tr, t) then return end
+    if row == 'BP_Monster_LeiDang_P2' then
+      -- Seq123-4 can leave story actors in the arena when skipped. Clear them before
+      -- creating the replay actor, which must never be part of the sequence's cleanup.
+      clearArena(tr)
+    end
     tr.nextRow, tr.phaseLayerAt = nil, nil
     local ok, e = pcall(spawnBoss, row, true)
     if ok then
@@ -3170,7 +3246,7 @@ Cut.CHAIN_OUTROS = CHAIN_OUTROS
 function S.outroFor(tr, row)
   if C.PlayCutscenes == false then return nil end
   local num = (tr.startRow and tr.startRow ~= row and CHAIN_OUTROS[tr.startRow]) or OUTROS[row]
-  if S.rush or tr.arenaRow or not num or (tr.practice and row ~= 'BP_Monster_ZuoShang_P2') then return nil end
+  if S.rush or tr.arenaRow or not num then return nil end
   local a = arenaOf(tr, row)
   if a and a.borrowed then return nil end
   local resolve = row == 'BP_Monster_MengHua' and Cut.mengHuaEnding or Cut.byNumber
@@ -3203,6 +3279,72 @@ local function startCutscene(tr, f, boss, p)
     log('cutscene failed: ' .. tostring(h))
     tr.cutSafe, tr.cutHealth = nil, nil
   end
+end
+
+-- Lei Dang's story advances on evading his last red-eye attack. The detached
+-- replay has no story listener, so watch his own outgoing attack frames.
+function S.leiDangRedEye(f, boss)
+  local component = live(nil, f.deflectAddr)
+  if not component then
+    local class = Find.class('/Script/PBZDeflectSystem.DeflectComponent')
+    if class then component = boss:GetComponentByClass(class) end
+    if not valid(component) then component = boss:GetDeflectComponent() end
+    assert(valid(component), 'no deflect component')
+    f.deflectAddr = Find.keep(component)
+  end
+  local red = false
+  component.SendFrames:ForEach(function(_, value)
+    local frame = value:get()
+    local action = frame.SourceAction
+    -- EDeflectBulletType::RedEye = 3. Some frames outlive their source action.
+    if valid(action) then
+      if action.DeflectBulletType == 3 then red = true end
+    elseif frame.IsDodge == true then
+      red = true
+    end
+  end)
+  return red
+end
+
+function S.leiDangDodged(f, tr, boss, p, tags, t)
+  if not p or f.dormant or tr.phase ~= 'fight' or tr.cut or tr.playerDead or tr.reviveUntil
+    or tr.floorSince or not C.AutoNextPhase or (tr.idx or 1) ~= 1 then
+    f.redEye = nil
+    return false
+  end
+  local hp = healthOf(boss)
+  -- Use the scaled maximum so difficulty changes do not move the threshold.
+  if not (hp and hp.max and hp.max > 0 and hp.health <= hp.max * 0.20) then
+    f.redEye = nil
+    return false
+  end
+  local ok, active = pcall(S.leiDangRedEye, f, boss)
+  if not ok and not f.redEyeWarned then
+    f.redEyeWarned = true
+    log('Lei Dang: could not read attack frames: ' .. tostring(active))
+  end
+  active = (ok and active) or tags['Bullet.Tag.Feature.Deflect.RedEye']
+  local red = f.redEye
+  if active then
+    if not red then
+      red = { hits = tr.hits or 0 }
+      f.redEye = red
+      log(string.format('Lei Dang: red-eye attack at %.1f%% HP', 100 * hp.health / hp.max))
+    end
+    red.last = t
+  end
+  if not red then return false end
+  -- The frame can disappear in the same update as the dodge. Allow one extra
+  -- tick for the player tags and damage callbacks before accepting an evasion.
+  if t - red.last <= 0.15 then
+    local playerTags = ownedTags(p)
+    if playerTags['CharacterState.Stand.Invulnerable.Dodge'] or playerTags['CharacterState.Stand.Invulnerable.Dodge.Perfect']
+      or playerTags['Ability.Action.Hun.PerfectDodge'] then red.dodgeAt = t end
+  end
+  if not red.confirmed and t - red.last <= 0.15 then return false end
+  f.redEye = nil
+  return not red.hit and red.hits == (tr.hits or 0) and (red.confirmed or (red.dodgeAt and t - red.dodgeAt <= 0.6))
+    and nextPhaseOf(f.row) == 'BP_Monster_LeiDang_P2'
 end
 
 local function tickFight()
@@ -3272,6 +3414,14 @@ local function tickFight()
   if boss and tr and tr.pendingIntro and tr.phase == 'fight' and not tr.cut then
     tr.cutInfo, tr.pendingIntro, tr.introPlayed = tr.pendingIntro, nil, true
     startCutscene(tr, f, boss, p)
+    if not tr.cut and tr.row == 'BP_Monster_MBossVariants' and tr.startRow == 'BP_Monster_MBoss'
+      and not tr.arenaRow and tr.settle and tr.settle.ready then
+      -- A loaded sequence can still fail to create a player. Reuse the finished
+      -- landing and keep the AI asleep until the camera reveal completes.
+      tr.phase, tr.mountainMove = 'settle', true
+      log('Huangxing: transition playback failed, using arena camera')
+      return
+    end
   end
   if boss and f.dormant then pcall(tickDormant, f, boss, p) end
   if boss and not f.dormant and f.wokeAt and t - f.wokeAt < 12 and t - (f.wakeCheckAt or 0) > 0.5 and not (tr and tr.cut) then
@@ -3353,18 +3503,22 @@ local function tickFight()
 
   -- down: the game's own death event, its Dead tag, its ability state wiped by death, or gone
   local why
-  if not boss then why = 'gone'
+  -- Keep the confirmed transition even if the Dead tag clears during the 0.3 s handoff.
+  if f.row == 'BP_Monster_LeiDang' and f.deadAt then why = 'phase complete'
+  elseif not boss then why = 'gone'
   elseif f.diedEvent then why = 'death event'
   else
     local tags = ownedTags(boss)
     if tags['CharacterState.Dead'] then why = 'CharacterState.Dead'
+    elseif f.row == 'BP_Monster_LeiDang' and tr and S.leiDangDodged(f, tr, boss, p, tags, t) then
+      why = 'red-eye attack dodged'
     elseif next(tags) then f.hadTags = true
     elseif f.hadTags then why = 'state cleared' end
   end
   -- A boss the story keeps alive at a health floor (Jin: Health_Min 0.01, his story fight ends in a
   -- scene and he never dies, so in a replay he could not be killed): held there for 1 s, it is
   -- killed the way a last hit would.
-  if not why and boss and not f.floorKilled and t - (f.floorCheckAt or 0) > 0.25 then
+  if not why and boss and not f.redEye and not f.floorKilled and t - (f.floorCheckAt or 0) > 0.25 then
     f.floorCheckAt = t
     local h = healthOf(boss)
     if h and h.min and h.min > 0 and h.health and h.health <= h.min + 1 then
@@ -3387,8 +3541,13 @@ local function tickFight()
       local nextP = nextPhaseOf(f.row)
       if (nextP and t - f.floorAt > 2) or (not nextP and t - f.floorAt > 12 and (not waits or t - f.floorAt > 30)) then
         f.floorKilled = true
-        log(f.row .. ' held at its health floor by the story: killed')
-        pcall(function() boss:Kill(1) end) -- EPBZDieReason::Damaged
+        if f.row == 'BP_Monster_LeiDang' and nextP and tr and not tr.cut then
+          -- The replay owns his transformation. Don't also trigger the story's death sequence.
+          why = 'phase health floor'
+        else
+          log(f.row .. ' held at its health floor by the story: killed')
+          pcall(function() boss:Kill(1) end) -- EPBZDieReason::Damaged
+        end
       end
     else
       f.floorAt = nil
@@ -3398,7 +3557,8 @@ local function tickFight()
 
   -- A boss that goes down during its intro cutscene or right after it, before the fight really
   -- started (some intros drop the boss out of its arena), is respawned without the intro.
-  if tr and (tr.idx or 1) == 1 and tr.introPlayed and not tr.introRetried and (not tr.clock or tr.clock.acc < 2) then
+  if tr and (tr.idx or 1) == 1 and tr.introPlayed and not tr.introRetried and (not tr.clock or tr.clock.acc < 2)
+    and (f.row ~= 'BP_Monster_LeiDang' or tr.cut or tr.postCut) then
     tr.introRetried = true
     log(string.format('%s went down during its intro (%s): respawned without it', f.row, why))
     local ok, e = pcall(retryInPlace, tr)
@@ -3456,7 +3616,9 @@ local function tickFight()
       tr.splitBase[i + 1] = tr.clock.acc
     end
   end
-  if t - f.deadAt < 0.3 then return end
+  if why ~= 'red-eye attack dodged' and t - f.deadAt < 0.3 then return end
+  -- Retire Lei Dang while his own spawner is still available, even with scenes disabled.
+  if f.row == 'BP_Monster_LeiDang' and boss then Arena.removeActor(boss, true) end
   S.fight = nil
   codexRestore(S.codexSnap)
   local sp = live('BP_AISpawner_C', f.spawnerAddr); if sp then pcall(function() sp:K2_DestroyActor() end) end
@@ -3475,7 +3637,11 @@ local function tickFight()
   if nxt then
     tr.nextRow, tr.nextAt = nxt, t + (C.NextPhaseDelay or 0.3)
     tr.cutInfo = tr.cutFor and tr.cutFor[nxt] or nil
-    if tr.cutInfo then
+    if tr.cutInfo and nxt == 'BP_Monster_LeiDang_P2' then
+      -- Play the transformation with its cinematic doubles only. The queued phase
+      -- starts once after normal completion, skip, or a failed playback attempt.
+      startCutscene(tr, f, nil, p)
+    elseif tr.cutInfo then
       tr.prevBoss = { cls = f.cls, addr = f.bossAddr }
       tr.nextAt = t
     else
@@ -3494,10 +3660,17 @@ local function tickFight()
     local body = live(f.cls, f.bossAddr)
     if oi and p then
       if body then pcall(function() body:SetActorHiddenInGame(true) end) end
-      tr.cutInfo = oi
       tr.pendingVictory = true
-      startCutscene(tr, f, body, p)
-      if tr.cut then tr.outroPlayed = oi.path; log('ending cutscene: ' .. oi.path); return end
+      while oi do
+        tr.cutInfo = oi
+        startCutscene(tr, f, body, p)
+        if tr.cut then
+          tr.cut.nextEnding, tr.outroPlayed = oi.nextEnding, oi.path
+          log('ending cutscene: ' .. oi.path)
+          return
+        end
+        oi = oi.nextEnding
+      end
       tr.pendingVictory = nil
       if body then pcall(function() body:SetActorHiddenInGame(false) end) end
     end
@@ -3542,7 +3715,6 @@ Bell.onFocus = function(e)
   end
   local mods = { diffName(currentDiff()) }
   if OPT.hitless then mods[#mods + 1] = L().modHitless end
-  if OPT.last and e and (e.phases or 1) > 1 then mods[#mods + 1] = L().modLast end
   if OPT.exec then mods[#mods + 1] = L().modExec end
   if OPT.arena ~= 'own' then mods[#mods + 1] = string.format(L().optArena, L()['arena_' .. OPT.arena]) end
   extra = table.concat(mods, '   ·   ') .. (extra and (string.char(10) .. extra) or '')
@@ -3561,7 +3733,7 @@ Bell.recordItems = function()
         local text = string.format(L().recLine, e.name, Records.fmt(rec.best), rec.wins or 0)
         if (rec.medal or 0) > 0 then text = text .. '   ' .. L()['m_' .. rec.medal] end
         items[#items + 1] = { best = rec.best, text = text,
-          fn = function(bm) UI.hidePreview(); startTrip(e.start, bm) end }
+          fn = function(bm) Bell.onPick(e.start, bm, true) end }
       end
     end
   end
@@ -3590,9 +3762,9 @@ Bell.challengeItems = function()
 end
 -- Arena option "chosen each time": after the boss, pick where to fight it: its own arena, a random
 -- one, or any boss's arena by region (the preview shows that arena's boss).
-local function chooseArena(row, practice)
+local function chooseArena(row)
   local function go(arenaRow)
-    return function(bm) UI.hidePreview(); S.nextPractice = practice; startTrip(row, bm, nil, arenaRow) end
+    return function(bm) UI.hidePreview(); startTrip(row, bm, nil, arenaRow) end
   end
   local byRegion, regions = {}, {}
   for _, it in ipairs(arenaList()) do
@@ -3624,33 +3796,27 @@ local function chooseArena(row, practice)
   root()
 end
 
-Bell.onPick = function(row, bm)
+Bell.onPick = function(row, bm, fromRecords)
   UI.hidePreview()
-  if not metInStory(row) then toast(string.format(L().notMetToast, bossName(row)), 6); return end
-  if row == YUCONG_PHASES[1] then
-    S.nextPractice = OPT.last
-    startTrip(row, bm)
-    return
-  end
-  if OPT.last then
-    local r, seen = row, { [row] = true }
-    while true do
-      local n = nextPhaseOf(r)
-      if not n or seen[n] then break end
-      seen[n] = true; r = n
+  local function play(menu)
+    if not fromRecords and row ~= YUCONG_PHASES[1] and OPT.arena == 'choose' then
+      chooseArena(row)
+    else
+      startTrip(row, menu)
     end
-    if r ~= row then log('practice: ' .. row .. ' starts at ' .. r); row = r; S.nextPractice = true end
   end
-  if OPT.arena == 'choose' then
-    local practice = S.nextPractice; S.nextPractice = nil
-    chooseArena(row, practice)
-    return
+  -- Consent is per pick. Never change the quest tags or include an unmet boss in challenges.
+  if (fromRecords and row ~= Bosses.IRONMASK) or metInStory(row) then
+    play(bm)
+  elseif row == Bosses.IRONMASK then
+    Bell.confirmRisk(L().ironPlay, play)
+  else
+    toast(string.format(L().notMetToast, bossName(row)), 6)
   end
-  startTrip(row, bm)
 end
 Bell.entryLabel = function(e)
   if metInStory(e.start) then return e.label end
-  return e.label .. '   ·   ' .. L().notMet
+  return e.label .. '   ·   ' .. (e.start == Bosses.IRONMASK and L().ironRisk or L().notMet)
 end
 -- boss rush: region = nil for every boss
 Bell.rushItem = function(region)
@@ -3661,16 +3827,21 @@ Bell.rushItem = function(region)
   if rec and rec.best then text = text .. '   ' .. string.format(L().best, Records.fmt(rec.best)) end
   return { text = text, fn = function(bm) UI.hidePreview(); startRush(region, bm) end }
 end
--- Options page: each item switches one option
-Bell.optionItems = function()
+-- Options and its Fight HUD submenu.
+Bell.optionItems = function(section)
   local function onoff(v) return v and L().on or L().off end
   local function toggle(k) return function() OPT[k] = not OPT[k]; saveOptions(); log('option ' .. k .. ' = ' .. tostring(OPT[k])) end end
+  if section == 'hud' then
+    return {
+      { text = string.format(L().optTimer, onoff(OPT.timer)), fn = toggle('timer') },
+      { text = string.format(L().optHits, onoff(OPT.hits)), fn = toggle('hits') },
+    }
+  end
   return {
     { text = string.format(L().optIntro, onoff(OPT.intro)), fn = toggle('intro') },
-    { text = string.format(L().optTimer, onoff(OPT.timer)), fn = toggle('timer') },
+    { text = L().optHUD, section = 'hud' },
     { text = string.format(L().optExec, onoff(OPT.exec)), fn = toggle('exec') },
     { text = string.format(L().optHitless, onoff(OPT.hitless)), fn = toggle('hitless') },
-    { text = string.format(L().optLast, onoff(OPT.last)), fn = toggle('last') },
     { text = string.format(L().optCheckpoint, onoff(OPT.checkpoint)), fn = toggle('checkpoint') },
     { text = string.format(L().optDrops, onoff(OPT.drops)), fn = toggle('drops') },
     { text = string.format(L().optArena, L()['arena_' .. OPT.arena]), fn = function()
@@ -3706,6 +3877,26 @@ do
     end)
   end)
   if not ok then log('death event hook unavailable: ' .. tostring(e)) end
+end
+
+-- Latch short, successful dodges between the 100 ms updates. Only the active
+-- Phase 1 actor can confirm the evasion. Advance on the game tick, never in the hook.
+do
+  local ok, err = pcall(RegisterHook, '/Script/SGameAI.SGameAIComponent:OnGameplayEventReceived', function(self, payload)
+    local f = S.fight
+    if not (f and f.redEye) then return end
+    pcall(function()
+      local ai = self:get()
+      if ai.Pawn:GetAddress() ~= f.bossAddr then return end
+      local event = payload:get()
+      local tag = event.EventTag.TagName:ToString()
+      if tag == 'GameplayEvent.Actor.HitDodge.Attacker' or tag == 'GameplayEvent.Actor.HitDodge.Attacker.Perfect' then
+        local target = event.Target
+        if not valid(target) or target:GetAddress() == S.trip.pawnAddr then f.redEye.confirmed = true end
+      end
+    end)
+  end)
+  if not ok then log('Lei Dang dodge event unavailable: ' .. tostring(err)) end
 end
 
 do
@@ -3937,7 +4128,7 @@ end
 
 onKey('AbandonKey', 'F7', function()
   local tr = S.trip
-  if tr and (IN_ARENA[tr.phase] or tr.phase == 'mountain-fade' or (tr.mountainMove and tr.phase == 'streaming')) then returnToBell() end
+  if tr and (IN_ARENA[tr.phase] or tr.mountainShot or tr.phase == 'mountain-fade' or (tr.mountainMove and tr.phase == 'streaming')) then returnToBell() end
 end)
 
 onKey('RestartKey', 'F8', function() restartFight() end)

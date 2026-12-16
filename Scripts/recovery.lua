@@ -84,7 +84,7 @@ local function medicineCounts(backpack, id)
   if ok and found then return current.CurrentNum, display.DisplayTime end
 end
 
-local function refillSlot(backpack, slot, seen)
+local function refillSlot(backpack, slot, seen, restored)
   local equipped = backpack:GetMedicineByIndex(slot)
   local name = equipped and equipped:ToString()
   if not name or name == '' or name == 'None' or seen[name] then return end
@@ -92,24 +92,20 @@ local function refillSlot(backpack, slot, seen)
   local maximum = backpack:GetMedicineTotalMaxUsage(id)
   assert(type(maximum) == 'number' and maximum > 0, 'no medicine capacity for ' .. name)
   seen[name] = true
-  local _, shown = medicineCounts(backpack, id)
-  local displayOk, displayError = pcall(function()
-    -- The native display counter advances by one per call and stops at the upgraded capacity.
-    for _ = math.max(shown or 0, 0) + 1, maximum do
-      backpack:AddMedicineDisplayNum(id, 1)
-    end
-  end)
-  -- Restore the display count before the charge change notifies the HUD.
-  backpack:AddMedicineAmount(id, maximum)
-  if not displayOk then error(displayError, 0) end
-
   local current, display = medicineCounts(backpack, id)
+  if not restored or (current and current < maximum) or (display and display < maximum) then
+    -- Fall back per slot if the restore call failed or left one of the counts short.
+    if not current or current < maximum then backpack:AddMedicineAmount(id, maximum) end
+    -- A zero-cost count update copies the actual charges to DisplayTime and notifies the HUD.
+    backpack:UseMedicine(id, 0)
+    current, display = medicineCounts(backpack, id)
+  end
   if (current and current ~= maximum) or (display and display ~= maximum) then
     error(string.format('%s has %s/%d charges and %s/%d displayed after refill',
       name, tostring(current), maximum, tostring(display), maximum), 0)
   end
   if current and display then
-    return string.format('slot %d %d/%d charges, %d/%d displayed', slot + 1, current, maximum, display, maximum)
+    return string.format('slot %d %d/%d charges, display count %d/%d', slot + 1, current, maximum, display, maximum)
   end
   return string.format('slot %d refill requested to %d, counts unavailable', slot + 1, maximum)
 end
@@ -117,9 +113,12 @@ end
 function M.refillMedicine()
   local backpack = Find.first('PBZBackPackSubsystem')
   if not backpack then return false, 'backpack unavailable' end
+  -- Restore both equipped slots together. The game updates CurrentNum and DisplayTime
+  -- before broadcasting RestoreMedicineDelegate, which refreshes the on-screen counters.
+  local restored = pcall(function() backpack:RestoreQuickItems() end)
   local seen, refilled, errors = {}, {}, {}
   for slot = 0, 1 do
-    local ok, result = pcall(refillSlot, backpack, slot, seen)
+    local ok, result = pcall(refillSlot, backpack, slot, seen, restored)
     if not ok then errors[#errors + 1] = tostring(result)
     elseif result then refilled[#refilled + 1] = result end
   end
