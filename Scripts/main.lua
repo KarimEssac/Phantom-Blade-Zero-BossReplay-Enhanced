@@ -241,6 +241,8 @@ end
 ----------------------------------------------------------------------------- labels
 local LABELS = {
   en = { entry = 'Replay a boss', back = 'Back', prev = 'Previous page', next = 'Next page (%d/%d)',
+    chiefAlone = 'Chief Disciple alone', chiefRed = 'Red joins in phase 2',
+    solo = 'Fight without allies', allies = 'Fight with allies', inanis = 'Fight with Lady Inanis',
     travel = 'Travelling to the arena...', fight = 'Fight: %s', phase = 'Next phase...',
     fell = 'Replay ended.', dust = '+%d Dust', back2 = 'Returning to the bell...',
     noarena = 'No arena found for this boss.', noload = 'the arena did not load', fail = 'Replay failed: %s', phases = '%d phases', onephase = '1 phase',
@@ -274,6 +276,8 @@ local LABELS = {
     endless = 'Endless rush (random bosses until you lose)', endlessItemBest = '   (best: %d)', endlessTag = 'Endless: %d defeated',
     endlessTitle = 'Endless rush over', endlessBody = '%d bosses defeated%s\nTotal time: %s\nBack to the bell.', endlessPrev = '  (best: %d)' },
   fr = { entry = 'Rejouer un boss', back = 'Retour', prev = 'Page précédente', next = 'Page suivante (%d/%d)',
+    chiefAlone = 'Disciple en chef seul', chiefRed = 'Rouge intervient en phase 2',
+    solo = 'Combattre sans alliés', allies = 'Combattre avec des alliés', inanis = 'Combattre avec Dame Inanis',
     travel = 'Voyage vers l\'arène...', fight = 'Combat : %s', phase = 'Phase suivante...',
     fell = 'Rejouer : combat terminé.', dust = '+%d Poussière', back2 = 'Retour à la cloche...',
     noarena = 'Arène introuvable pour ce boss.', noload = "l'arène ne s'est pas chargée", fail = 'Échec : %s', phases = '%d phases', onephase = '1 phase',
@@ -307,6 +311,8 @@ local LABELS = {
     endless = "Rush sans fin (boss au hasard jusqu'à la défaite)", endlessItemBest = '   (record : %d)', endlessTag = 'Sans fin : %d vaincus',
     endlessTitle = 'Rush sans fin terminé', endlessBody = '%d boss vaincus%s\nTemps total : %s\nRetour à la cloche.', endlessPrev = '  (record : %d)' },
   ['zh-Hans'] = { entry = '重温首领战', back = '返回', prev = '上一页', next = '下一页（%d/%d）',
+    chiefAlone = '单独挑战大师兄', chiefRed = '红衣女剑客在第二阶段参战',
+    solo = '无援军', allies = '有援军', inanis = '虚空助战',
     travel = '正在前往战场……', fight = '战斗：%s', phase = '下一阶段……',
     fell = '重温已结束。', dust = '+%d 尘', back2 = '正在返回铃铛……',
     noarena = '找不到该首领的战场。', noload = '战场未能加载', fail = '失败：%s', phases = '%d 阶段', onephase = '1 阶段',
@@ -340,6 +346,8 @@ local LABELS = {
     endless = '无尽连战（随机首领，直到失败）', endlessItemBest = '（最佳：%d）', endlessTag = '无尽：已击败 %d',
     endlessTitle = '无尽连战结束', endlessBody = '击败了 %d 名首领%s\n总用时：%s\n返回铃铛。', endlessPrev = '（最佳：%d）' },
   ['zh-Hant'] = { entry = '重溫首領戰', back = '返回', prev = '上一頁', next = '下一頁（%d/%d）',
+    chiefAlone = '單獨挑戰大師兄', chiefRed = '紅衣女劍客在第二階段參戰',
+    solo = '無援軍', allies = '有援軍', inanis = '虛空助戰',
     travel = '正在前往戰場……', fight = '戰鬥：%s', phase = '下一階段……',
     fell = '重溫已結束。', dust = '+%d 塵', back2 = '正在返回鈴鐺……',
     noarena = '找不到該首領的戰場。', noload = '戰場未能載入', fail = '失敗：%s', phases = '%d 階段', onephase = '1 階段',
@@ -583,6 +591,8 @@ end
 local S = {
   recovery = require('recovery'),
   rewards = require('rewards'),
+  encounters = require('encounters'),
+  hits = require('hits'),
   cat = nil,
   trip = nil,     -- current replay (see startTrip)
   fight = nil,    -- current boss: { row, cls, spawnerAddr, bossAddr, before, startedAt, deadAt, dormant }
@@ -1249,10 +1259,21 @@ function S.clearRevives(tr, pawn)
   tr.revives = nil
 end
 
-function S.refillMedicine()
+function S.refillMedicine(tr)
   local ok, detail = S.recovery.refillMedicine()
   if not ok then log('retry medicine refill failed: ' .. tostring(detail))
   elseif detail then log('retry medicines: ' .. detail) end
+  -- The last animation or a closing dialog can update the HUD after the refill.
+  -- Reconcile once during retry grace, never in another attempt or after travel.
+  local request = {}
+  tr.medicineRequest = request
+  ExecuteInGameThreadWithDelay(250, function()
+    if S.trip ~= tr or S.mapBusy or tr.phase ~= 'fight' or tr.medicineRequest ~= request then return end
+    local p = player()
+    if not p or p:GetAddress() ~= tr.pawnAddr then return end
+    local synced, why = S.recovery.refillMedicine(true)
+    if not synced then log('retry medicine refresh failed: ' .. tostring(why)) end
+  end)
 end
 
 do
@@ -1597,6 +1618,15 @@ local function despawnFight()
   if sp then pcall(function() sp:K2_DestroyActor() end) end
 end
 
+function S.refreshMirrorwoodFlowers(tr)
+  if not tr or tr.arenaRow then return end
+  local bai = tr.startRow == 'BP_Monster_ChiLian' or tr.startRow == 'BP_Monster_ChiLian_P2'
+  if not bai and tr.startRow ~= YUCONG_PHASES[1] then return end
+  local ok, count = pcall(Arena.setMirrorwoodFlowers, bai, player())
+  if not ok then log('Mirrorwood flower visibility failed: ' .. tostring(count))
+  elseif count ~= 4 then log('Mirrorwood sky flowers found: ' .. count .. '/4') end
+end
+
 function S.refreshMirrorwoodWeather(sky, trip)
   if not sky then return end
   local remaining = 5
@@ -1606,6 +1636,7 @@ function S.refreshMirrorwoodWeather(sky, trip)
     if S.mirrorwoodWeatherRequest ~= request or S.mapReadyAt ~= map or S.mapBusy or S.trip ~= trip
       or levelName() ~= 'PBZ_Fujizhilin_WP' then return end
     if trip and (trip.mirrorwoodSky ~= sky or trip.cut or (trip.phase ~= 'fight' and trip.phase ~= 'won')) then return end
+    S.refreshMirrorwoodFlowers(trip)
     local ok, detail = Arena.applyMirrorwoodWeather(sky, player())
     if ok then log('Mirrorwood sky: ' .. sky); return end
     remaining = remaining - 1
@@ -1744,9 +1775,14 @@ end
 -- dormant: spawn with AI off; it starts when the player comes close or hits it.
 -- A boss through our own spawner at its arena spot: { row, cls, spawnerAddr }.
 local function makeSpawner(row, dormant)
-  local a = refineArena(assert(arenaOf(S.trip, row), 'no arena for ' .. row))
-  local ref = Bosses.enemyClassRef(row)
   libs()
+  local a, ref
+  if row == S.encounters.redRow then
+    a, ref = S.encounters.redSpawn(K, S.fight.arena)
+  else
+    a = refineArena(assert(arenaOf(S.trip, row), 'no arena for ' .. row))
+    ref = Bosses.enemyClassRef(row)
+  end
   local classPath = K:Conv_SoftClassReferenceToString(ref):ToString()
   local cls = classPath:match('%.([^%.]+)$')
   assert(cls, 'boss class not found for ' .. row)
@@ -1958,7 +1994,7 @@ local function beginFight()
   local p, pc = player()
   if not tr.mountainMove then
     if C.FullHealBeforeFight or tr.defeatRetry then fullHeal(p) end
-    if tr.defeatRetry then S.refillMedicine(); tr.defeatRetry = nil end
+    if tr.defeatRetry then S.refillMedicine(tr); tr.defeatRetry = nil end
   end
   tr.dustBase = tr.dustBase or getDust()
   pcall(function() tr.daysBase = p.RemainingDays end)
@@ -2006,7 +2042,7 @@ local function randomArena(row)
 end
 
 -- arenaRow: fight in that boss's arena instead of the boss's own (arena option).
-local function startTrip(row, bm, fixedOrigin, arenaRow, checkpoint, defeatRetry)
+local function startTrip(row, bm, fixedOrigin, arenaRow, checkpoint, defeatRetry, support)
   if not Arenas[row] or (C.Unplayable or {})[row] then toast(L().noarena, 4); return end
   local chained = S.trip ~= nil
   if S.trip then endTrip(nil) end
@@ -2060,7 +2096,7 @@ local function startTrip(row, bm, fixedOrigin, arenaRow, checkpoint, defeatRetry
   if first == 'BP_Monster_MBossVariants' and not arenaRow then a = Arenas[first] end
   S.trip = { row = first, startRow = row, arena = a, phase = 'closing', t = now(), origin = origin,
     idx = idx, total = total, retryPhase = checkpoint, defeatRetry = defeatRetry or checkpoint ~= nil,
-    arenaRow = arenaRow, dustBase = dust0,
+    arenaRow = arenaRow, dustBase = dust0, support = support,
     dropSources = OPT.drops and (checkpoint and checkpoint.drops or {}) or nil }
   -- remaining days too: some story flows around an arena take a day (ChangeDaysLeft)
   pcall(function() local p0 = player(); local d0 = p0 and p0.RemainingDays; if d0 and d0 > 0 then S.trip.days0 = d0 end end)
@@ -2392,7 +2428,7 @@ local function tickDefeat()
   saveVeto(false)
   if r == 'yes' then
     if d.checkpoint then S.daily = d.daily end
-    startTrip(d.row, nil, d.origin, d.arenaRow, d.checkpoint, true)
+    startTrip(d.row, nil, d.origin, d.arenaRow, d.checkpoint, true, d.support)
   elseif d.origin and d.origin.x and p then
     local l = p:K2_GetActorLocation()
     local far = levelName() ~= d.origin.lvl or (l.X - d.origin.x) ^ 2 + (l.Y - d.origin.y) ^ 2 > 3000 ^ 2
@@ -2509,32 +2545,19 @@ local function loseFight(tr, why)
   tr.defeatPrompt = { at = now() + 1, body = body }
 end
 
--- The damage event carries cause tags even when a fire tick also lowers health.
+-- Some damage goes straight through the combat system, bypassing OnDamage.
 function S.onReplayDamage(self, amount, damageTags)
   local tr = S.trip
   if not (tr and tr.phase == 'fight' and tr.pawnAddr and not tr.cut and not S.mapBusy) then return end
-  pcall(function()
-    local target = self:get()
-    if not valid(target) or target:GetAddress() ~= tr.pawnAddr or amount:get() <= 0 then return end
-    local fire = false
-    for _, entry in ipairs(damageTags:get().GameplayTags or {}) do
-      local tag = entry.get and entry:get() or entry
-      local name = tag.TagName:ToString()
-      if name == 'Damage.Cause.StatusInfliction.Ignite' or name == 'Damage.Attack.Target.FireDamage' then
-        fire = true
-        break
-      end
-    end
-    if fire then tr.fireDamage = true else tr.impactDamage = true end
-  end)
+  pcall(S.hits.character, tr, self, amount, damageTags)
 end
 
 -- Health reached the lock floor, or (hitless mode) a counted hit was taken.
 local function checkFloor(tr, p)
-  local fire, impact = tr.fireDamage, tr.impactDamage
+  local status, impact = tr.statusDamage, tr.impactDamage
   local red = S.fight and S.fight.redEye
   if red and impact then red.hit = true end
-  tr.fireDamage, tr.impactDamage = nil, nil
+  tr.statusDamage, tr.impactDamage = nil, nil
   if not S.lockOn or tr.phase ~= 'fight' or tr.cut or not p then return end
   if tr.floorGrace and now() < tr.floorGrace then tr.lastHP = nil; return end -- the heal of a retry lands a frame later
   local h = healthOf(p)
@@ -2550,8 +2573,8 @@ local function checkFloor(tr, p)
     tr.lastHP = nil; return
   end
   if tr.lastHP and h.health < tr.lastHP - 1 then
-    -- Some effects change HP without a damage event. Check Ignite only for those drops.
-    if impact or (not fire and not ownedTags(p)['CharacterState.StatusInfliction.Ignite']) then
+    -- A direct hit wins even when a status tick lands in the same update.
+    if impact or (not status and not S.hits.statusActive(p, playerASC(p), ownedTags(p))) then
       tr.hits = (tr.hits or 0) + 1
     end
   end
@@ -2634,7 +2657,8 @@ local function retryInPlace(tr, checkpoint)
   holdPlayer(false)
   S.clearRevives(tr, p)
   fullHeal(p)
-  if tr.phase == 'lost' then S.refillMedicine() end
+  -- F8, Fight again and Hitless all replace the attempt through this path.
+  S.refillMedicine(tr)
   if checkpoint and S.rush then S.rush.checkpoint = true end
   tr.defeatPrompt = nil
   restoreDust(true)
@@ -2647,7 +2671,7 @@ local function retryInPlace(tr, checkpoint)
   tr.clock = nil
   tr.pendingIntro, tr.introPlayed, tr.pendingVictory, tr.rushDone = nil, nil, nil, nil
   tr.hits, tr.lastHP, tr.counted = 0, nil, nil
-  tr.fireDamage, tr.impactDamage = nil, nil
+  tr.statusDamage, tr.impactDamage = nil, nil
   tr.phaseFixed, tr.phaseStartAcc = nil, nil
   tr.splits, tr.splitBase = nil, nil
   tr.floorGrace = now() + 2
@@ -2710,10 +2734,11 @@ function S.openArenaLayers(tr, row)
   if pavilionChanged then log('updated the final pavilion layers for ' .. row) end
   local originalArena = Arenas[tr.arenaRow or tr.startRow] or a
   local sky = originalArena.season
-  if sky == 'Summer' and not tr.arenaRow and (row == 'BP_Monster_ChiLian' or row == 'BP_Monster_ChiLian_P2') then
+  if sky == 'Summer' and not tr.arenaRow and row == 'BP_Monster_ChiLian_P2' then
     sky = 'BaiChilian'
   end
   tr.mirrorwoodSky = sky
+  if sky then S.refreshMirrorwoodFlowers(tr) end
   local mirrorwoodChanged = Arena.setMirrorwoodSeason(sky)
   if mirrorwoodChanged then log('Mirrorwood layers for ' .. row .. ': ' .. sky) end
   return activated or (pavilionOk and pavilionChanged) or mirrorwoodChanged, mirrorwoodChanged
@@ -3203,6 +3228,10 @@ local function tickDormant(f, boss, p)
     -- streaming source covers it and the preload source would keep extra cells resident.
     if p and S.streamAddr then destroyStreamer() end
     releaseIntroWait(f, boss, ai)
+    if f.row == 'BP_Monster_LengTu' then
+      local ok, err = pcall(S.encounters.prepareLengTu, f, boss, PAL, ownedTags, log)
+      if not ok then log('Leng Tu opening: ' .. tostring(err)) end
+    end
     if ai then pcall(function() ai:StartAI() end) end
     f.dormant = false
     f.wokeAt = now()
@@ -3360,7 +3389,7 @@ local function tickFight()
       local why = p and deathState(p)
       if p and ((tr.pawnAddr and pAddr ~= tr.pawnAddr) or why == 'CharacterState.Dead') then
         tr.playerDead = t
-        S.defeat = { row = tr.startRow, arenaRow = tr.arenaRow, t = t, pawnAddr = tr.pawnAddr, origin = tr.origin,
+        S.defeat = { row = tr.startRow, arenaRow = tr.arenaRow, support = tr.support, t = t, pawnAddr = tr.pawnAddr, origin = tr.origin,
           checkpoint = tr.phase == 'fight' and S.checkpointFor(tr) or nil, daily = S.daily,
           dust = tr.dustBase, days = tr.daysBase, menu = C.DefeatMenu ~= false, vis = {} }
         log('player down in replay')
@@ -3474,6 +3503,7 @@ local function tickFight()
       if mb then
         S.ours[m.bossAddr] = m.row
         protectBoss(mb); pcall(scaleBoss, mb); pcall(allowExecution, mb); handleLoot(mb, f, m)
+        if m.row == S.encounters.redRow then pcall(S.encounters.redEntrance, K, playerASC(mb)) end
       end
     end
     if m.bossAddr and m.dormant and not f.dormant and not (tr and tr.cut) then
@@ -3483,7 +3513,13 @@ local function tickFight()
         pcall(releaseIntroWait, m, mb, ai)
         if ai then pcall(function() ai:StartAI() end) end
       end
-      m.dormant = false
+      m.dormant, m.wokeAt = false, t
+    end
+    if m.row == S.encounters.redRow and m.wokeAt and t - m.wokeAt < 8
+      and not m.down and not m.diedEvent and t >= (m.waitCheck or 0) then
+      m.waitCheck = t + 0.5
+      local mb = live(m.cls, m.bossAddr)
+      if mb then pcall(releaseIntroWait, m, mb, aiComponent(m, mb), true) end
     end
     -- (a dead partner can lose every tag instead of getting the Dead one: the three Yucong, where
     -- the fight went on against a body that was already dead, and never ended)
@@ -3515,13 +3551,22 @@ local function tickFight()
     elseif next(tags) then f.hadTags = true
     elseif f.hadTags then why = 'state cleared' end
   end
-  -- A boss the story keeps alive at a health floor (Jin: Health_Min 0.01, his story fight ends in a
-  -- scene and he never dies, so in a replay he could not be killed): held there for 1 s, it is
-  -- killed the way a last hit would.
+  -- Some story fights end in a scene at a tiny positive HP floor (Jin: 0.01).
+  -- Without the scene, the replay has to finish those bosses after a timeout.
   if not why and boss and not f.redEye and not f.floorKilled and t - (f.floorCheckAt or 0) > 0.25 then
     f.floorCheckAt = t
     local h = healthOf(boss)
-    if h and h.min and h.min > 0 and h.health and h.health <= h.min + 1 then
+    -- Inanis temporarily locks Meng Hua's HP partway through the battle.
+    -- Leave that lock to the native ability and start a fresh timer only at
+    -- a terminal floor (at most 1 HP), independent of difficulty or max HP.
+    local inanisLock = f.row == 'BP_Monster_MengHua' and h and h.min and h.min > 1
+    if inanisLock then
+      if not f.inanisLock then
+        log(string.format('Meng Hua: waiting for the mid-fight HP lock to clear (minimum %.1f HP)', h.min))
+      end
+      f.inanisLock, f.floorAt = true, nil
+    elseif h and h.min and h.min > 0 and h.health and h.health <= h.min + 1 then
+      f.inanisLock = nil
       f.floorAt = f.floorAt or t
       -- (12 s: several bosses wait at their floor for the player's finisher or interaction, Peng
       -- Meng's throw, Mo Yuan's, Bi Feng's and Blaze's endings, Jin's execution; 4.2.0 killed them
@@ -3550,7 +3595,7 @@ local function tickFight()
         end
       end
     else
-      f.floorAt = nil
+      f.inanisLock, f.floorAt = nil, nil
     end
   end
   if not why then return end
@@ -3590,12 +3635,20 @@ local function tickFight()
       local mb = m.bossAddr and live(m.cls, m.bossAddr)
       if mb and not m.down and not m.diedEvent and not deathState(mb) then
         if not next1 then next1 = m else keep[#keep + 1] = m end
+      elseif m.row == S.encounters.redRow then
+        local sp = live('BP_AISpawner_C', m.spawnerAddr)
+        if sp then pcall(function() sp:K2_DestroyActor() end) end
       end
     end
     if next1 then
       log(string.format('%s down, %s fights on', f.cls, next1.cls))
       local sp0 = live('BP_AISpawner_C', f.spawnerAddr); if sp0 then pcall(function() sp0:K2_DestroyActor() end) end
       f.cls, f.bossAddr, f.spawnerAddr, f.aiAddr = next1.cls, next1.bossAddr, next1.spawnerAddr, nil
+      if next1.row == S.encounters.redRow then
+        -- If the Chief fell during her entrance, keep releasing Red's intro wait.
+        f.wokeAt, f.wakeCheckAt, f.aiTries = next1.wokeAt, nil, nil
+        f.floorAt, f.floorKilled = nil, nil
+      end
       f.lootLevel = next1.lootLevel
       f.diedEvent, f.hadTags, f.deadAt, f.testKilled = nil, next1.hadTags, nil, nil
       f.mates = keep
@@ -3762,9 +3815,9 @@ Bell.challengeItems = function()
 end
 -- Arena option "chosen each time": after the boss, pick where to fight it: its own arena, a random
 -- one, or any boss's arena by region (the preview shows that arena's boss).
-local function chooseArena(row)
+local function chooseArena(row, support, back)
   local function go(arenaRow)
-    return function(bm) UI.hidePreview(); startTrip(row, bm, nil, arenaRow) end
+    return function(bm) UI.hidePreview(); startTrip(row, bm, nil, arenaRow, nil, nil, support) end
   end
   local byRegion, regions = {}, {}
   for _, it in ipairs(arenaList()) do
@@ -3790,7 +3843,7 @@ local function chooseArena(row)
     for _, r in ipairs(regions) do
       items[#items + 1] = { text = string.format('%s  (%d)', r.name, #byRegion[r.id]), fn = function() regionPage(r) end }
     end
-    Bell.showPaged(items, function() Bell.showBosses() end, 1, 'paged')
+    Bell.showPaged(items, back or Bell.showBosses, 1, 'paged')
   end
   toast(string.format(L().arenaChoose, bossName(row)), 5)
   root()
@@ -3799,10 +3852,23 @@ end
 Bell.onPick = function(row, bm, fromRecords)
   UI.hidePreview()
   local function play(menu)
-    if not fromRecords and row ~= YUCONG_PHASES[1] and OPT.arena == 'choose' then
-      chooseArena(row)
+    local chief = row == 'BP_Monster_HuaShan_Blue'
+    local meng = row == 'BP_Monster_MengHua'
+    local function enter(bell, support)
+      if not fromRecords and row ~= YUCONG_PHASES[1] and OPT.arena == 'choose' then
+        chooseArena(row, support, support ~= nil and play or nil)
+      else
+        startTrip(row, bell, nil, nil, nil, nil, support)
+      end
+    end
+    if chief or meng or row == 'BP_Monster_LengTu' then
+      local labels = L()
+      Bell.showPaged({
+        { text = chief and labels.chiefAlone or labels.solo, fn = function(bell) enter(bell, false) end },
+        { text = chief and labels.chiefRed or meng and labels.inanis or labels.allies, fn = function(bell) enter(bell, true) end },
+      }, fromRecords and Bell.showRecords or Bell.showBosses)
     else
-      startTrip(row, menu)
+      enter(menu)
     end
   end
   -- Consent is per pick. Never change the quest tags or include an unmet boss in challenges.
@@ -3879,24 +3945,36 @@ do
   if not ok then log('death event hook unavailable: ' .. tostring(e)) end
 end
 
--- Latch short, successful dodges between the 100 ms updates. Only the active
--- Phase 1 actor can confirm the evasion. Advance on the game tick, never in the hook.
+S.encounters.install(S, log)
+
+-- Latch combat events between the 100 ms updates. Spawn and advance on the game tick.
 do
   local ok, err = pcall(RegisterHook, '/Script/SGameAI.SGameAIComponent:OnGameplayEventReceived', function(self, payload)
-    local f = S.fight
-    if not (f and f.redEye) then return end
+    local f, tr = S.fight, S.trip
+    if not (f and tr and tr.phase == 'fight' and not tr.cut and not S.mapBusy) then return end
     pcall(function()
-      local ai = self:get()
-      if ai.Pawn:GetAddress() ~= f.bossAddr then return end
       local event = payload:get()
       local tag = event.EventTag.TagName:ToString()
+      if tag == 'GameplayEvent.Damage.Taken' then
+        S.hits.taken(tr, event.OptionalObject)
+        return
+      end
+      if tag == 'GameplayEvent.Ability.JianOu.TrySummon' then
+        S.encounters.onSummon(tr, f, self:get())
+        return
+      end
+      if f.row == 'BP_Monster_LengTu' and tag:find('GameplayEvent.SelfSummon.LengTu.', 1, true) == 1
+        and self:get().Pawn:GetAddress() == f.bossAddr then
+        log('Leng Tu summon: ' .. tag:match('[^.]+$'))
+      end
+      if not f.redEye or self:get().Pawn:GetAddress() ~= f.bossAddr then return end
       if tag == 'GameplayEvent.Actor.HitDodge.Attacker' or tag == 'GameplayEvent.Actor.HitDodge.Attacker.Perfect' then
         local target = event.Target
         if not valid(target) or target:GetAddress() == S.trip.pawnAddr then f.redEye.confirmed = true end
       end
     end)
   end)
-  if not ok then log('Lei Dang dodge event unavailable: ' .. tostring(err)) end
+  if not ok then log('Combat event hook unavailable: ' .. tostring(err)) end
 end
 
 do

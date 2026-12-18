@@ -122,6 +122,7 @@ function M.resetRemovals() removing, frozen, spIndex = {}, {}, nil end
 -- activated, and put back to their previous state before leaving (and before any save).
 local layerPrev = {} -- data layer instance address -> previous runtime state
 local mirrorwoodBefore
+local flowerVisibility = {}
 local function layerManager()
   for _, m in ipairs(FindAllOf('DataLayerManager') or {}) do
     if not m:GetFullName():find('Default__', 1, true) then return m end
@@ -171,6 +172,13 @@ function M.activateLayers(cellName)
 end
 
 function M.restoreLayers()
+  for addr, visible in pairs(flowerVisibility) do
+    pcall(function()
+      local component = live(nil, addr)
+      if component then component:SetVisibility(visible, false) end
+    end)
+  end
+  flowerVisibility = {}
   local m = layerManager()
   local n = 0
   if m then
@@ -187,7 +195,7 @@ function M.restoreLayers()
 end
 
 function M.layersChanged() return next(layerPrev) ~= nil end
-function M.forgetLayers() layerPrev, mirrorwoodBefore = {}, nil end -- the world they belonged to is gone
+function M.forgetLayers() layerPrev, mirrorwoodBefore, flowerVisibility = {}, nil, {} end -- the world they belonged to is gone
 
 local function loadObj(path)
   local o = StaticFindObject(path)
@@ -196,6 +204,33 @@ local function loadObj(path)
   local ok, r = pcall(function() return K:LoadAsset_Blocking(K:Conv_SoftObjPathToSoftObjRef(K:MakeSoftObjectPath(path))) end)
   if ok and valid(r) then return r end
   return nil
+end
+
+-- The story controls four persistent flowers independently of seasonal weather.
+-- Dahua4 carries Bai Chilian's materials and Stage002 particles. Mirror the
+-- blueprint's UpdateFlowerActivate visuals without writing its saved Active flag.
+local SKY_FLOWER = '/Game/PBZContent/Environments/IP/Poppyflower/Mesh/PP2Flowers/BP_SkyFlower_Stage01.BP_SkyFlower_Stage01_C'
+local FLOWER_PARTS = { 'SM_Poppyflowr00', 'SM_Poppyflowr01', 'SM_Poppyflowr02', 'SM_Poppyflowr03',
+  'SM_Poppyflowr04', 'SM_Poppyflowr05', 'NS_PoppyFlowers' }
+
+function M.setMirrorwoodFlowers(showBai, context)
+  local count = 0
+  for _, flower in ipairs(Find.actors(SKY_FLOWER, context)) do
+    local id = flower.NPCName:ToString()
+    if id:match('^Dahua[1-4]$') then
+      local show = showBai and id == 'Dahua4'
+      for _, key in ipairs(FLOWER_PARTS) do
+        local part = flower[key]
+        if valid(part) then
+          local addr = Find.keep(part)
+          if flowerVisibility[addr] == nil then flowerVisibility[addr] = part.bVisible end
+          if part.bVisible ~= show then part:SetVisibility(show, false) end
+        end
+      end
+      count = count + 1
+    end
+  end
+  return count
 end
 
 -- Mirrorwood has seasonal terrain and a separate post-process layer for Bai Chilian's second phase.

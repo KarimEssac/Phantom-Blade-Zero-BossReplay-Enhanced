@@ -84,7 +84,7 @@ local function medicineCounts(backpack, id)
   if ok and found then return current.CurrentNum, display.DisplayTime end
 end
 
-local function refillSlot(backpack, slot, seen, restored)
+local function refillSlot(backpack, slot, seen, restored, refresh)
   local equipped = backpack:GetMedicineByIndex(slot)
   local name = equipped and equipped:ToString()
   if not name or name == '' or name == 'None' or seen[name] then return end
@@ -93,9 +93,9 @@ local function refillSlot(backpack, slot, seen, restored)
   assert(type(maximum) == 'number' and maximum > 0, 'no medicine capacity for ' .. name)
   seen[name] = true
   local current, display = medicineCounts(backpack, id)
-  if not restored or (current and current < maximum) or (display and display < maximum) then
+  if refresh or not restored or (current and current < maximum) or (display and display < maximum) then
     -- Fall back per slot if the restore call failed or left one of the counts short.
-    if not current or current < maximum then backpack:AddMedicineAmount(id, maximum) end
+    if (not current and not restored) or (current and current < maximum) then backpack:AddMedicineAmount(id, maximum) end
     -- A zero-cost count update copies the actual charges to DisplayTime and notifies the HUD.
     backpack:UseMedicine(id, 0)
     current, display = medicineCounts(backpack, id)
@@ -110,15 +110,15 @@ local function refillSlot(backpack, slot, seen, restored)
   return string.format('slot %d refill requested to %d, counts unavailable', slot + 1, maximum)
 end
 
-function M.refillMedicine()
+function M.refillMedicine(refresh)
   local backpack = Find.first('PBZBackPackSubsystem')
   if not backpack then return false, 'backpack unavailable' end
   -- Restore both equipped slots together. The game updates CurrentNum and DisplayTime
   -- before broadcasting RestoreMedicineDelegate, which refreshes the on-screen counters.
-  local restored = pcall(function() backpack:RestoreQuickItems() end)
+  local restored = refresh or pcall(function() backpack:RestoreQuickItems() end)
   local seen, refilled, errors = {}, {}, {}
   for slot = 0, 1 do
-    local ok, result = pcall(refillSlot, backpack, slot, seen, restored)
+    local ok, result = pcall(refillSlot, backpack, slot, seen, restored, refresh)
     if not ok then errors[#errors + 1] = tostring(result)
     elseif result then refilled[#refilled + 1] = result end
   end

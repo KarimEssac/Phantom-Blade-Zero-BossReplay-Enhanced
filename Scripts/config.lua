@@ -88,10 +88,9 @@ return {
     BP_Monster_Yuu = 'BP_Monster_TieGui',  -- Jade Dancer + Iron Fiend (Mu Xiaokui's third phase)
     BP_Monster_YuCong_Bing = { 'BP_Monster_YuCong_HunDun', 'BP_Monster_YuCong_WuLi' }, -- the three Yucong at once
   },
-  -- Later phases that are also bosses of their own: they keep their own menu entry.
-  AlsoOnItsOwn = { BP_Monster_HuaShan_JianOu = true },
   -- Entries that cannot be fought on their own are left out of the menu and the rush.
   Unplayable = {
+    BP_Monster_HuaShan_JianOu = true, -- Sword of Despair is phase two of Seven-Stars Formation
     BP_Monster_Yuu = true,
     BP_Monster_TieGui = true,
     BP_Monster_HookMan_HorseCartCombat = true,
@@ -111,8 +110,17 @@ return {
   FogGates            = true,
   -- Monsters that are part of a boss's fight and are never cleared from its arena (class name patterns).
   Crew = {
-    -- the dolls standing around his stage come to life in his fourth phase; his summons are copies of earlier bosses
-    BP_Monster_LengTu = { 'Doll_.*_Stand_C$', '_LengTu_C$' },
+    -- Leng Tu's allies enter far from him and fight the puppets across the stage.
+    -- Keep the specific summon classes through arena sweeps, even beyond 40 m.
+    BP_Monster_LengTu = {
+      'Doll_.*_Stand_C$', '_LengTu_C$',
+      '^BP_Monster_PengMeng_Axe_NPC_C$',
+      '^BP_Monster_EMei_Sword_NPC_C$', '^BP_Monster_HuaShan_Blue_NPC_C$',
+      '^BP_Monster_FengXueDaoKe_NPC_C$',
+      '^BP_Monster_LionDancer_P2_NPC_C$',
+      '^BP_Monster_LeiDang_NPC_C$',
+    },
+    BP_Monster_MengHua = { '^BP_Monster_XuKong_C$' }, -- Lady Inanis
     BP_Monster_HuaShan_Blue = { '^BP_Monster_HuaShan_White_C$' },     -- the Seven-Stars Formation
     BP_Monster_Scavenger = { '^BP_Monster_QiShu_Bing_C$' },           -- Acolyte Hansui joins the fight
   },

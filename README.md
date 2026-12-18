@@ -30,8 +30,9 @@ platform/steam/ue4ss/Mods/BossReplay/Scripts/main.lua
 
 ## New features
 
+- **Encounter choices.** Select Chief Disciple of the Seven-Stars Formation to fight him alone or let Red join on his phase-two summon. Select Leng Tu to choose whether allies appear, or Meng Hua to choose whether Lady Inanis helps. These choices work independently of quest completion and carry over when you retry. Boss rush and daily challenges keep their usual rules.
 - **Fight HUD.** Open **Replay a boss → Options → Fight HUD** to switch **Fight timer** and **Hit counter** on or off independently. Hiding the timer also hides your personal best during combat. Both stats still appear in your results. The switches leave records, medals, and Hitless mode unchanged.
-- **Phase checkpoints and medicine refills.** The defeat dialog waits one second so a combat input is less likely to select an option. **Retry** restores full health and refills both equipped medicines to their upgraded limits, including the counts shown on the HUD. Turn on **Replay a boss → Options → Phase checkpoints** to retry the phase you reached. With checkpoints off, Retry starts from phase one.
+- **Phase checkpoints and medicine refills.** **F8**, **Fight again**, and **Retry** after defeat or a failed Hitless attempt restore health and refill both equipped medicines to their upgraded limits. The HUD refreshes both counts. Turn on **Replay a boss → Options → Phase checkpoints** to retry the phase you reached. F8 and Fight again always restart from phase one.
 - **Weapon revivals.** Eligible revival abilities, including Infernal Rouge’s Bloodline Rebirth and the revival from Inanis’ Radiant Fan, can activate before the defeat screen appears.
 - **Ironmask Assassin.** The Mountain of Imprisonment list now includes the quest duel between Kui Yanyan and Jade-Face. Choosing to fight the assassin during *Ledger of Atonement* unlocks the replay. If the duel is still locked, select **Fight anyway (may block the quest)** for a single replay. **This can block quest progress.** Back up your save first. The override does not unlock other bosses or add Ironmask to challenges.
 - **Optional item drops.** Turn on **Enable item dropping** to receive combat loot and supported boss rewards after a win. Phase-specific drops require completing the relevant phase. This option is off by default.
@@ -42,7 +43,7 @@ platform/steam/ue4ss/Mods/BossReplay/Scripts/main.lua
 
 - Restored combat effects for several bosses in the second half of Pangzhen, including Flame. Ending or skipping a cutscene now restores the combat audio mix and listener.
 - Reduced micro-stuttering during exploration and fights by tracking the bell menu when it opens, reusing object lookups, and limiting repeated spawner checks.
-- Burning and Ignite damage no longer inflate the hit counter or invalidate a hitless attempt. Direct hits still count while you are burning.
+- Ignite and frost damage ticks are excluded from the hit counter and Hitless checks. Direct hits still count during either effect.
 
 ### Arenas and encounters
 
@@ -50,11 +51,14 @@ platform/steam/ue4ss/Mods/BossReplay/Scripts/main.lua
 | --- | --- |
 | **Soulclaimer, Elite Shadow Warden** and **Qiu Feng, the Crimson Boneblade** | The mod closes the smoke gates before choosing the final spawn and checks for a clear path to the boss, including in Mirage Estate. |
 | **Wide arenas** | The invisible outer wall now starts at a 50 m minimum radius, up from 28 m. It expands to clear detected gates and the player’s starting position. |
-| **Yu Cong (No. 34, Twisted Puppet)** | Restored icy Mirrorwood with winter lighting, sky, and fog. One entry now handles the full fight. Equip **Blazing Edge** for the third phase against all three forms together. |
-| **Bai Chilian, Lady of the Twin Serpents** | Restored her unfrozen courtyard and pink-cloud sky in both phases. Leaving the replay restores the previous weather. |
+| **Yu Cong (No. 34, Twisted Puppet)** | Mirrorwood stays frozen under a winter sky with no red blossoms throughout the fight. Equip **Blazing Edge** for the third phase against all three forms together. |
+| **Bai Chilian, Lady of the Twin Serpents** | One red blossom hangs over the unfrozen courtyard. The cloudy sky turns pink in phase two. Leaving the replay restores the previous weather and blossom visibility. |
 | **Lei Dang** | Dodging his red-eye attack at 20% health or less advances the fight without another hit. Phase two starts once the transformation scene finishes or you skip it. |
 | **Huangxing** | The camera pans up while the upper arena loads. The mod plays the Phase 2 scene when it can find it and shows a camera view of Huangxing otherwise. Health, time, and checkpoints carry over. If the upper floor fails to load, combat continues below. |
 | **Mu Xiaokui** | Iron Fiend and Jade Dancer remain in her third phase. Their separate Village of Lu entries have been removed. |
+| **Chief Disciple of the Seven-Stars Formation** | One menu entry covers both phases. Sword of Despair is phase two, where Red can join if you selected her. |
+| **Leng Tu** | Replays start with the Scavenger, even if the story saved a later wave. With allies enabled, Peng Meng joins the opening fight. Arena cleanup keeps all six allies in the fight. |
+| **Meng Hua** | The replay waits for Lady Inanis’s temporary HP limit to clear before checking for a finishing blow. |
 
 ### Cutscenes
 
