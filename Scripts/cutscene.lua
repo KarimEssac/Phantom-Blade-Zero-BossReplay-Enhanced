@@ -228,10 +228,10 @@ local function copyPart(src, dst)
   end
   pcall(function() local n = src:GetNumMaterials(); for i = 0, n - 1 do dst:SetMaterial(i, src:GetMaterial(i)) end end)
 end
-local function dressDoubles(h, pawn)
+local function dressDoubles(h, pawn, doubles)
   -- (no memory of which doubles were dressed: a shot can respawn its double under the same name
   -- and address, bare again (Flame's cutscenes). Any double whose head slot is empty gets dressed.)
-  for _, d in ipairs(Find.actors(SOUL_DOUBLE, pawn)) do
+  for _, d in ipairs(doubles) do
     pcall(function()
       if not valid(d) or h.priorDoubles[d:GetAddress()] == d:GetFullName() then return end
       local head = d.meshhead
@@ -259,6 +259,57 @@ local function dressDoubles(h, pawn)
       end
       if changed then h.nDressed = (h.nDressed or 0) + 1 end
     end)
+  end
+end
+
+local function remainingTime(h, player)
+  local function seconds(q)
+    return (q.Time.FrameNumber.Value + (q.Time.SubFrame or 0)) * q.Rate.Denominator / q.Rate.Numerator
+  end
+  h.exitEnd = h.exitEnd or seconds(player:GetEndTime())
+  local q = player:GetCurrentTime()
+  return h.exitEnd - seconds(q), q.Rate.Denominator / q.Rate.Numerator
+end
+
+-- Capture the pose while the shot is still alive. Sequencer can destroy
+-- the double before the next game tick, and a skip can replace it entirely.
+local function sampleExit(h, pawn, doubles)
+  local player = live('LevelSequencePlayer', h.player)
+  if not player then return end
+  local left = remainingTime(h, player)
+  if not (left >= -0.05 and left <= 0.6) then return end
+  pawn = pawn or live(nil, h.pawn)
+  if not pawn then return end
+  local actor
+  for _, d in ipairs(doubles or Find.actors(SOUL_DOUBLE, pawn)) do
+    if valid(d) and h.priorDoubles[d:GetAddress()] ~= d:GetFullName() and not d.bHidden
+      and valid(d.Mesh) and d.Mesh:IsVisible() then
+      if actor then h.exitPose = nil; return end -- overlapping shots
+      actor = d
+    end
+  end
+  if not actor then return end -- retain the last visible sample during a fade
+  local pos = actor:K2_GetActorLocation()
+  local pose = { x = pos.X, y = pos.Y, z = pos.Z, at = os.clock(), double = Find.keep(actor) }
+  pcall(function() pose.yaw = actor:K2_GetActorRotation().Yaw end)
+  -- Some shots animate the skeleton away from its stationary actor pivot.
+  -- The socket is already in world space, including any sequence origin.
+  pcall(function()
+    local mesh, root = actor.Mesh, FName('root')
+    if not mesh:DoesSocketExist(root) then return end
+    local v = mesh:GetSocketLocation(root)
+    pose.x, pose.y, pose.z = v.X, v.Y, v.Z
+    pose.yaw = pose.yaw + mesh:GetSocketRotation(root).Yaw - mesh:K2_GetComponentRotation().Yaw
+  end)
+  h.exitPose = pose
+end
+
+local function captureExit(h, pawn, doubles)
+  if not h.trackExit or h.cleaned or M.bindLive then return end
+  local ok, err = pcall(sampleExit, h, pawn, doubles)
+  if not ok then
+    h.exitPose = nil
+    h.exitError = tostring(err)
   end
 end
 
@@ -305,7 +356,7 @@ local function sequenceActor(out, player, pawn)
   end
 end
 
-function M.play(info, boss, pawn)
+function M.play(info, boss, pawn, trackExit)
   if current then return nil end
   local seq = loadAsset(info.path); if not seq then return nil end
   local LSP = StaticFindObject('/Script/LevelSequence.Default__LevelSequencePlayer')
@@ -327,7 +378,9 @@ function M.play(info, boss, pawn)
     bRandomStartTime = false, bDisableMovementInput = true, bDisableLookAtInput = true, bHidePlayer = false,
     bHideHud = true, bDisableCameraCuts = false,
     -- Intros and transitions can deliberately keep phase changes when they finish.
-    FinishCompletionStateOverride = keepGameplayState and 0 or 2, bPauseAtEnd = false }
+    FinishCompletionStateOverride = keepGameplayState and 0 or 2,
+    -- Keep Sequencer's camera until the hidden gameplay pawn is in place.
+    bPauseAtEnd = trackExit == true }
   local out = {}
   local player = LSP:CreateLevelSequencePlayer(pawn, seq, settings, out)
   if not valid(player) then return nil end
@@ -360,7 +413,7 @@ function M.play(info, boss, pawn)
   end
   local h = { actor = Find.keep(actor), player = Find.keep(player), started = os.clock(), path = info.path,
     pawn = Find.keep(pawn), boss = valid(boss) and Find.keep(boss) or nil, keepBossHidden = info.ending,
-    keepGameplayState = keepGameplayState, priorDoubles = priorDoubles,
+    keepGameplayState = keepGameplayState, priorDoubles = priorDoubles, trackExit = trackExit,
     viewTarget = viewTarget, sceneViews = {}, aspect = {}, finale = info.finale }
   local mgr = Find.first('PBZLevelSequenceManager')
   if valid(mgr) then
@@ -480,6 +533,16 @@ function M.buildSubtitles(h, seq)
             local innerStart = 0
             if valid(SE) then pcall(function() innerStart = SE:GetPlaybackStartSeconds(sub) end) end
             local start = offset + a
+            -- The second Meng Hua ending sequence has its own animated
+            -- blossom in shots 08-10. Use its actual shot timing, not a
+            -- wall clock measured from the end of combat.
+            if h.path and h.path:find('/Seqs022/', 1, true) then
+              pcall(function()
+                local shot = tonumber(sub:GetFullName():lower():match('cam(%d+)'))
+                if shot == 8 then h.flowerStart = math.min(h.flowerStart or math.huge, math.max(start, lower)) end
+                if shot == 11 then h.flowerEnd = math.min(h.flowerEnd or math.huge, math.max(start, lower)) end
+              end)
+            end
             walk(sub, start - (innerStart or 0), math.max(lower, start), math.min(upper, offset + b), depth + 1)
           end
         end)
@@ -762,7 +825,11 @@ local function tickCharacters(h)
   if t - (h.charAt or 0) < 0.1 then return end
   h.charAt = t
   local pawn = h.pawn and Find.get(nil, h.pawn)
-  if pawn then pcall(dressDoubles, h, pawn) end
+  if pawn then
+    local doubles = Find.actors(SOUL_DOUBLE, pawn)
+    captureExit(h, pawn, doubles)
+    pcall(dressDoubles, h, pawn, doubles)
+  end
   -- Only touch the camera used by this scene, and remember its aspect-ratio setting.
   pcall(function()
     local pc = localController()
@@ -793,10 +860,11 @@ end
 function M.tick(h)
   if not h then return end
   if h.skipPending then
+    captureExit(h)
     h.skipPending, h.skipped = nil, true
     return
   end
-  if h.skipping then pcall(tickQTE, h); return end
+  if h.skipping then captureExit(h); pcall(tickQTE, h); return end
   if h.summit then
     local ok, err = pcall(function() Summit.tick(h, localController(), os.clock()) end)
     if not ok and not h.summit.warned then
@@ -811,9 +879,12 @@ function M.tick(h)
     if not skipHeld() then h.waitSkipRelease = nil end
   elseif h.qte then h.skipRequested = nil else pcall(tickSkip, h) end
   if h.skipRequested then h.skipRequested = false; M.skip(h); return end
-  if not h.lines or #h.lines == 0 then return end
+  local subtitles = h.lines and #h.lines > 0
+  if not subtitles and not h.flowerStart and not h.flowerEnd then return end
   local p = live('LevelSequencePlayer', h.player); if not p then return end
   local t = playTime(h, p)
+  if h.flowerStart or h.flowerEnd then h.flowerTime = t end
+  if not subtitles then return end
   local cur
   for _, l in ipairs(h.lines) do if t >= l.a and t < l.b then cur = l end end
   if cur == h.shown then return end
@@ -878,13 +949,21 @@ function M.isPlaying(h)
   local ok, r = pcall(function() return p:IsPlaying() end)
   if ok and r then return true end
   ok, r = pcall(function() return p:IsPaused() end)
-  return ok and r
+  if not (ok and r) then return false end
+  if not h.trackExit then return true end
+  -- The end time is exclusive. An earlier pause (e.g. a QTE) still owns the view.
+  local timed, left, frame = pcall(remainingTime, h, p)
+  if timed and left > frame + 0.0001 then return true end
+  -- The regular character scan is throttled and may have missed the last frame.
+  captureExit(h)
+  return false
 end
 
 function M.skip(h)
   local p = h and live('LevelSequencePlayer', h.player)
   if not p or h.skipping then return end
   h.skipping = true
+  h.exitPose = nil -- never reuse the shot where the skip was requested
   pcall(function()
     local pc = localController()
     if pc and M.UI then M.UI.blackout(pc, true) end
@@ -910,6 +989,7 @@ function M.skip(h)
     end
   end)
   if ok then
+    captureExit(h)
     h.skipPending = true -- allow one game update before handing control back
   else
     local accelerated = pcall(function() p:SetPlayRate(24); p:Play() end)
@@ -952,11 +1032,58 @@ local function restoreGameplayAudio(h, mgr, seq)
   end
 end
 
-function M.cleanup(h, finished)
+-- The follow camera has its own position history, separate from the
+-- controller's view target. Reset it while the last shot still owns the view.
+local function notifyTeleport(pc, pawn, active)
+  local cls = Find.class('/Script/NBCamera.NBCameraComponent')
+  if not cls then return false end
+  local function notify(c)
+    if not valid(c) then return false end
+    c:NotifyTeleported()
+    return true
+  end
+  if active then
+    local ok, done = pcall(function()
+      local c = pc.PlayerCameraManager:GetCurrentActivateCameraComponent()
+      if not valid(c) then return false end
+      if c:IsA(cls) then return notify(c) end
+      return notify(c:GetOwner():GetComponentByClass(cls))
+    end)
+    if ok and done then return true end
+  end
+  for _, owner in ipairs({pawn, pc, pc.PlayerCameraManager}) do
+    local ok, done = pcall(function() return notify(owner:GetComponentByClass(cls)) end)
+    if ok and done then return true end
+  end
+  return false
+end
+
+function M.snapCamera(pc, pawn, yaw, prepared)
+  if not (valid(pc) and valid(pawn) and valid(pc.Pawn) and pc.Pawn:GetAddress() == pawn:GetAddress()) then return end
+  -- FinishSequence can restore the old control rotation as well as the view.
+  if yaw then pcall(function() pc:SetControlRotation({Pitch = -8, Yaw = yaw, Roll = 0}) end) end
+  pcall(function() pc:SetViewTargetWithBlend(pawn, 0, 0, 0, false) end)
+  if not prepared then
+    local ok, notified = pcall(notifyTeleport, pc, pawn, true)
+    if not (ok and notified) then print('[BossReplay] Soul follow camera unavailable during handoff\n') end
+  end
+  pcall(function() pc.PlayerCameraManager:SetGameCameraCutThisFrame() end)
+  -- Recalculate the first gameplay view now, before it can render a cached POV.
+  local ok, err = pcall(function() pc:ForceUpdateCameraView() end)
+  if not ok then print('[BossReplay] Camera refresh failed: ' .. tostring(err) .. '\n') end
+end
+
+function M.cleanup(h, finished, placement)
   if not h or h.cleaned then return end
   h.cleaned = true
   local wasCurrent = current == h
   if wasCurrent then current, M.pendingToast = nil, nil end
+  local snap = placement and placement.snapCamera
+  local prepared
+  if snap then
+    local ok, notified = pcall(function() return notifyTeleport(localController(), live(nil, h.pawn), false) end)
+    prepared = ok and notified
+  end
   local p = live('LevelSequencePlayer', h.player)
   if p then
     pcall(function() p:Stop() end)
@@ -981,15 +1108,19 @@ function M.cleanup(h, finished)
     local c = live(nil, addr)
     if c then pcall(function() c.bConstrainAspectRatio = aspect end) end
   end
+  pcall(showHidden, h)
   pcall(function()
     local pc = localController()
+    if snap then
+      M.snapCamera(pc, live(nil, h.pawn), placement.yaw, prepared)
+      return
+    end
     local original = live(nil, h.viewTarget) or live(nil, h.pawn)
     local target = pc and pc:GetViewTarget()
     if pc and original and (not valid(target) or h.sceneViews[target:GetAddress()]) then
       pc:SetViewTargetWithBlend(original, 0, 0, 0, false)
     end
   end)
-  pcall(showHidden, h)
   if h.qte and M.UI then pcall(M.UI.hide) end
   closeWidgets(h)
   if wasCurrent then pcall(restoreGameplayAudio, h, mgr, seq) end

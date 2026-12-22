@@ -95,6 +95,49 @@ local function makeText(tree, size)
   return tb
 end
 
+-- A separate, non-interactive panel so combat hints never replace the
+-- timer, introductory toast or skip prompt. Keep only its address across ticks.
+local lessonAddr, lessonLines
+function M.lesson(pc, lines, flashes)
+  if not lessonAddr and not lines then return end
+  if lines and lines == lessonLines then return end
+  local old = live('UserWidget', lessonAddr)
+  lessonAddr, lessonLines = nil, nil
+  if old then old:RemoveFromParent() end
+  if not (pc and lines) then return end
+  local w = StaticFindObject('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(pc, cls('/Script/UMG.UserWidget'), pc)
+  local tree = w.WidgetTree
+  if not valid(tree) then
+    tree = StaticConstructObject(cls('/Script/UMG.WidgetTree'), w, FName('WidgetTree'), 0, 0, false, false, nil)
+    w.WidgetTree = tree
+  end
+  local function widget(name)
+    return StaticConstructObject(cls('/Script/UMG.' .. name), tree, FName('None'), 0, 0, false, false, nil)
+  end
+  local canvas, border, box = widget('CanvasPanel'), widget('Border'), widget('VerticalBox')
+  tree.RootWidget = canvas
+  local slot = canvas:AddChildToCanvas(border)
+  slot:SetAnchors({ Minimum = { X = 1, Y = 0.15 }, Maximum = { X = 1, Y = 0.15 } })
+  slot:SetAlignment({ X = 1, Y = 0 })
+  slot:SetPosition({ X = -48, Y = 0 })
+  slot:SetAutoSize(true)
+  border:SetBrushColor({ R = 0, G = 0, B = 0, A = 0.52 })
+  border:SetPadding({ Left = 16, Top = 10, Right = 16, Bottom = 10 })
+  border:SetContent(box)
+  for i, line in ipairs(lines) do
+    local tb = makeText(tree, 18)
+    tb:SetText(FText(line))
+    if flashes then
+      local color = i == 1 and { R = 0.38, G = 0.72, B = 1, A = 1 } or { R = 1, G = 0.32, B = 0.30, A = 1 }
+      tb:SetColorAndOpacity({ SpecifiedColor = color, ColorUseRule = 0 })
+    end
+    box:AddChildToVerticalBox(tb)
+  end
+  w:SetVisibility(3)
+  w:AddToViewport(840)
+  lessonAddr, lessonLines = Find.keep(w), lines
+end
+
 local function ensurePreview(pc)
   local w = live('UserWidget', pv.addr)
   if w and live('Image', pv.img) and live('TextBlock', pv.title) and live('TextBlock', pv.sub) then return w end
@@ -249,6 +292,7 @@ function M.timer(pc, text)
 end
 
 function M.reset()
+  lessonAddr, lessonLines = nil, nil
   tm.w, tm.tb, tm.text = nil, nil, nil
   st.addr, st.textAddr, st.hideAt = nil, nil, nil
   pv.addr, pv.img, pv.title, pv.sub, pv.key = nil, nil, nil, nil, nil

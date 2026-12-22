@@ -48,6 +48,61 @@ local function prettyId(rowName)
   return (rowName:gsub('^BP_Monster_', ''):gsub('_', ' '))
 end
 
+-- The five pillar encounters share the Bastion, but only the first and last
+-- have codex entries. Keep each combat class as its own replay and record.
+local masked = 'BP_Monster_MoTian_LongZhu_01'
+local full = 'BP_Monster_MoTian'
+local trials = {
+  { row = masked,                         region = 'XiGu',       area = 'Weeping Creek Valley' },
+  -- The middle two combat classes run in reverse numerical order.
+  { row = 'BP_Monster_MoTian_LongZhu_03', region = 'FuJiZhiLin', area = 'Crimson Forest' },
+  { row = 'BP_Monster_MoTian_LongZhu_02', region = 'MeiGuHu',    area = 'Meigu Lake', before = 'BP_Monster_FengXueDaoKe' },
+  { row = 'BP_Monster_MoTian_LongZhu_04', region = 'MeiGuHu',    area = 'Meigu Lake Ice Land' },
+  { row = full,                           region = 'XiMeng',     area = 'Mirage Estate' },
+}
+local iceLabel = { fr = 'glace', ['zh-Hans'] = '冰原', ['zh-Hant'] = '冰原' }
+
+local function groupMoYuan(cat, byRegion, language)
+  local first, last = cat.byRow[masked], cat.byRow[full]
+  if not (first and last) then return end
+  local title = language and language ~= 'en' and last.name or 'Mo Yuan, The Bastion of Mo'
+  local group = { id = 'MoYuan', name = title, order = 1000, bosses = {} }
+  -- Snapshot the ordinary chapter rosters for All Bosses before adding
+  -- the separate Mo Yuan menu. The original codex puts both fights in XiGu.
+  local byChapter = {}
+  cat.rushRegions = {}
+  for _, r in ipairs(cat.regions) do
+    for j = #r.bosses, 1, -1 do
+      local b = r.bosses[j]
+      if b == first or b == last then table.remove(r.bosses, j) end
+    end
+    local list = { table.unpack(r.bosses) }
+    byChapter[r.id] = list
+    cat.rushRegions[#cat.rushRegions + 1] = { id = r.id, name = r.name, bosses = list }
+  end
+  for i, trial in ipairs(trials) do
+    local area, chapter = trial.area, byRegion[trial.region]
+    if iceLabel[language] and chapter then
+      area = chapter.name .. (i == 4 and (' · ' .. iceLabel[language]) or '')
+    end
+    local name = i == 5 and title or first.name
+    local b = { row = trial.row, id = prettyId(trial.row), map = group.id,
+      order = i, name = name .. ' · ' .. area }
+    group.bosses[i], cat.byRow[b.row] = b, b
+    local list = byChapter[trial.region]
+    if list then
+      local index = #list + 1
+      if trial.before then
+        for j, other in ipairs(list) do
+          if other.row == trial.before then index = j; break end
+        end
+      end
+      table.insert(list, index, b)
+    end
+  end
+  cat.regions[#cat.regions + 1] = group
+end
+
 -- Returns { regions = { {id=, name=, order=, bosses={...}} }, byRow = {rowName -> boss} }
 function M.build(language)
   local dt = StaticFindObject(CODEX)
@@ -87,6 +142,26 @@ function M.build(language)
       r.bosses[#r.bosses + 1] = boss
     end
   end)
+  -- The Blizzard Blademaster has a separate codex map ID. Use the main
+  -- lake roster's ID in every language, leaving the actual spawn untouched.
+  local blizzard = byRow.BP_Monster_FengXueDaoKe
+  local lakeBoss = byRow.BP_Monster_YanQianSui or byRow.BP_Monster_YouLong_Harpoon
+  if blizzard and lakeBoss and blizzard.map ~= lakeBoss.map then
+    local extra, lake = byRegion[blizzard.map], byRegion[lakeBoss.map]
+    for i, boss in ipairs(extra.bosses) do
+      if boss == blizzard then table.remove(extra.bosses, i); break end
+    end
+    if #extra.bosses == 0 then
+      byRegion[extra.id] = nil
+      for i, r in ipairs(regions) do
+        if r == extra then table.remove(regions, i); break end
+      end
+    end
+    local last = 0
+    for _, boss in ipairs(lake.bosses) do last = math.max(last, boss.order) end
+    blizzard.map, blizzard.order = lake.id, last + 1
+    lake.bosses[#lake.bosses + 1] = blizzard
+  end
   local mountain = byRegion.DengDingShanDao
   if mountain and not byRow[M.IRONMASK] then
     local kui = byRow.BP_Monster_YanYan_Club
@@ -104,7 +179,9 @@ function M.build(language)
   for _, r in ipairs(regions) do
     table.sort(r.bosses, function(a, b) return a.order < b.order end)
   end
-  return { regions = regions, byRow = byRow }
+  local cat = { regions = regions, byRow = byRow }
+  groupMoYuan(cat, byRegion, language)
+  return cat
 end
 
 -- Fighters that have their own class but no row in the codex.
@@ -116,6 +193,24 @@ M.VIRTUAL = {
   BP_Monster_YuCong = { path = '/PBZCombatAsset/ActorData/Mobs/YuCong/BP_Monster_YuCong.BP_Monster_YuCong_C',
                         like = 'BP_Monster_YuCong_P1' },
 }
+for i = 2, 4 do
+  local row = trials[i].row
+  M.VIRTUAL[row] = { like = masked, trial = i,
+    path = '/PBZCombatAsset/ActorData/Mobs/067_MoTian/' .. row .. '.' .. row .. '_C' }
+end
+
+-- Hints and unlocks follow the story slot, even when its class suffix differs.
+function M.maskedTrial(row)
+  if row == masked then return 1 end
+  local v = M.VIRTUAL[row]
+  return v and v.trial
+end
+
+-- Keep quest actors intact, including when AllowUnmetBosses is enabled.
+function M.keepStoryActor(row)
+  local v = M.VIRTUAL[row]
+  return row == M.IRONMASK or (v ~= nil and v.trial ~= nil)
+end
 
 -- Codex row used for names / portraits.
 function M.codexRow(rowName)

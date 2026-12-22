@@ -11,6 +11,7 @@ return {
   FullHealBeforeFight = true,   -- refill HP on arrival (game's own GM_FullHeal)
   AutoNextPhase       = true,   -- continue to the next phase when a boss goes down
   PlayCutscenes       = true,   -- enable the available intro, phase-transition and ending cutscenes
+  MatchCutscenePosition = true, -- false restores the original pre-cutscene player placement
   -- These options are also switched in game (region list -> Options); the choice is kept in
   -- BossReplay\options.txt. These are only the starting values when that file does not exist.
   PlayIntroCutscenes  = true,   -- play the boss's own intro cutscene when the fight starts (not on retries)
@@ -21,9 +22,6 @@ return {
   PhaseCheckpoints    = false,  -- retry the reached phase after defeat; all defeat retries restore HP and medicines
   ArenaMode           = 'own',  -- 'own': each boss in its own arena; 'random': in a random boss's arena;
                                 -- 'choose': pick the arena after the boss (own, random, or any boss's arena)
-  -- Bosses whose arena is in the prologue level are fought in this boss's arena instead: travelling to
-  -- the prologue starts its scripted story sequence, and a crash there leaves your save in the prologue.
-  PrologueArena       = 'BP_Monster_ChiLian',
   NextPhaseDelay      = 0.3,    -- seconds between phase 1 dying and phase 2 spawning
   StreamTimeout       = 45.0,   -- max seconds to wait for an area to stream in (an area you just left can take 30 s)
   ArenaWalls          = true,   -- invisible walls around the fight so you cannot leave the arena
@@ -110,10 +108,12 @@ return {
   FogGates            = true,
   -- Monsters that are part of a boss's fight and are never cleared from its arena (class name patterns).
   Crew = {
+    -- His horse exists before the rider attaches and during the shield transition.
+    BP_Monster_JingYe = { '^BP_Monster_Horse_JingYe_C$' },
     -- Leng Tu's allies enter far from him and fight the puppets across the stage.
     -- Keep the specific summon classes through arena sweeps, even beyond 40 m.
     BP_Monster_LengTu = {
-      'Doll_.*_Stand_C$', '_LengTu_C$',
+      'Doll_.*_Stand_C$', '^BP_Monster_.+_LengTu_C$',
       '^BP_Monster_PengMeng_Axe_NPC_C$',
       '^BP_Monster_EMei_Sword_NPC_C$', '^BP_Monster_HuaShan_Blue_NPC_C$',
       '^BP_Monster_FengXueDaoKe_NPC_C$',

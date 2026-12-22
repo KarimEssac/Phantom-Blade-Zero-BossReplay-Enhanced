@@ -1,6 +1,6 @@
 -- Generated from the game's own cooked map data: real boss spawner positions per arena.
 -- row = codex row name, lvl = level (world) name, x/y/z/yaw = boss spawn transform.
-return {
+local arenas = {
   BP_Monster_ZuoShang_Young_Tutorial = { lvl='PBZ_WP_ZhuLinGuWu', id='ZuoShangyoung_Seq003', x=-103701.9, y=238706.4, z=-14540.4, yaw=175.00, cell='DG5VIZF0XR8JCQNKNDVXZCN70' },
   BP_Monster_ZuoShang = { lvl='PBZ_WP_ZhuLinGuWu', id='ZuoShang_Seq004-2', x=-331331.1, y=249971.3, z=-13048.2, yaw=175.00, cell='DG5VIZF0XR8JCQNKNDVXZCN70' },
   BP_Monster_HookMan_HorseCartCombat = { lvl='PBZ_WP_ZhuLinGuWu', id='HookMan_seq006', x=464185.6, y=550691.3, z=9610.3, yaw=-135.00 },
@@ -80,3 +80,14 @@ return {
   BP_Monster_ZuoShang_Ending = { lvl='PBZ_Duanhun_WP', id='ZuoShang_Seqs023+', x=-193036.5, y=-117948.4, z=4499905.1, yaw=90.00 },
   BP_Monster_ZuoShang_P2 = { lvl='PBZ_Duanhun_WP', id='ZuoShangLongTi_Seq152', x=-193036.5, y=-118716.6, z=4499905.1, yaw=90.00 },
 }
+
+-- The pillars lead to the same Bastion. Use the masked duel's landing as a
+-- fallback until refineArena can read this trial's actual story spawner.
+local bastion = arenas.BP_Monster_MoTian_LongZhu_01
+for i = 2, 4 do
+  arenas['BP_Monster_MoTian_LongZhu_0' .. i] = {
+    lvl = bastion.lvl, cell = bastion.cell, id = 'MoTian' .. i,
+    x = bastion.x, y = bastion.y, z = bastion.z, yaw = bastion.yaw,
+  }
+end
+return arenas

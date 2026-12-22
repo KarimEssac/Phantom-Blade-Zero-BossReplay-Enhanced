@@ -6,7 +6,27 @@ Xxorisuuu granted permission to modify Boss Replay, use AI-assisted development,
 
 [Download the latest GitHub release](https://github.com/KarimEssac/Phantom-Blade-Zero-BossReplay-Enhanced/releases/latest) · [View Boss Replay Enhanced on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/2050) · [Download on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/2050?tab=files)
 
-GitHub v4.3.4 packages the changes first published on Nexus Mods as v4.3.3.
+## Changes in v4.3.6
+
+Development version for the next update.
+
+## Changes in v4.3.5
+
+- **Gold-Masked One lessons.** The Crimson Forest and Meigu Lake opponents have swapped places in the menu and both rushes. The second lesson covers switching weapons to recover Sha-Chi. The third covers keeping pressure on Mo Yuan. Each masked duel shows its hint in the upper right during combat. The full Mirage Estate duel has no hint. Starting with the second fight, the replay restores Mo Yuan’s sword separately from his flash effects.
+- **Boss rush medicines.** When starting a regional rush or All Bosses, choose **Keep remaining medicines** for the original rules or **Refill medicines after each boss** to restore both equipped slots after a victory. The choice lasts for one run. Each option has its own best time. Phase transitions and Endless Rush are unchanged.
+- **Mo Yuan, The Bastion of Mo.** One bell menu lists all five encounters in order. The four Gold-Masked One fights come from Weeping Creek Valley, Crimson Forest, Meigu Lake, and Meigu Lake Ice Land. Mirage Estate is the full duel. Each uses its own combat class and keeps a separate record. Choose the rush inside Mo Yuan’s menu to play the unlocked fights together. **All Bosses** places them in their story chapters, with Blizzard Blademaster between the two lake encounters.
+- **Leng Tu’s allies.** The Chief Disciple, Red, and Lion Dancer leave when their puppet wave ends. The other three allies keep their usual exits.
+- **Mount Soulrend scenery.** In their original arena, Leng Tu and Meng Hua use the good-ending blossom and the seven bodies appear without red threads. The Lady of the Veil floats above Leng Tu’s fight. The blossom stays through Meng Hua’s rising scene and gives way to the cinematic’s own fade after Zuo Shang strikes. The replay restores the previous scenery when you leave the summit.
+- **Cutscene positioning (experimental).** At the end of an intro or phase transition, the replay holds the last shot while it places Soul where he was last visible. If the shot has no clear final position or the spot is unsafe, the replay uses its previous placement rules. In both cases it resets the follow camera and refreshes the view at Soul’s destination, including when you skip. Set `MatchCutscenePosition = false` in `Scripts/config.lua` to use the previous behavior for every fight.
+- **Meigu Lake.** Blizzard Blademaster now appears alongside the other six bosses in the same list and regional rush.
+- **Result screens.** Both victory and defeat dialogs wait three seconds before accepting input. The fight timer stops immediately.
+- **Jing Ye, the Outlaw.** The replay fills his health before combat. Once Jing Ye mounts his horse, the mod hides any spare horse and disables its collision for the fight.
+- **Yu Cong, No. 34 Twisted Puppet.** Choose **Respawn allies in phase 3** to have Jade Dancer and Iron Fiend help against the three puppets. You still need Blazing Edge to enter that phase. The allies leave when the first puppet falls. The Mirrorwood regional rush enables this option automatically.
+- **Prologue Zuo Shang.** All Bosses skips both prologue duels. You can still play them individually or in the Prologue rush. Both versions use their own hometown fight locations in a temporary copy of the prologue map. The replay keeps saves suspended while the copy is active and returns you to the bell before unloading it. The prologue story scenes stay off. Choosing another arena still overrides the default.
+- **Acolyte Hansui.** If Hansui leaves the arena or stays outside the ice fighting area firing from range, the replay brings him back inside. He keeps his remaining health. His appearance in the Puppet Scavenger fight is unchanged.
+- **The Puppet Scavenger.** Individual replays and boss rushes now check for a clear path around the boss’s body and search more starting positions on the flooded arena floor. If no safe starting position is available, the message now identifies the placement problem.
+- **All bosses.** A map change between chapters can now finish immediately without clearing the run. The boss list, total time, hits and starting bell carry over. If the next arena fails to load or the opening boss fails to spawn, the rush retries once, then offers a choice to retry that boss or return to the bell.
+- **Regional rushes.** In Mandate Encampment, Red joins when the Chief Disciple summons her in phase two. On Mount Soulrend, Leng Tu’s allies appear and Lady Inanis helps against Meng Hua. These choices leave quest progress unchanged.
 
 ## Installation
 
@@ -30,7 +50,7 @@ platform/steam/ue4ss/Mods/BossReplay/Scripts/main.lua
 
 ## New features
 
-- **Encounter choices.** Select Chief Disciple of the Seven-Stars Formation to fight him alone or let Red join on his phase-two summon. Select Leng Tu to choose whether allies appear, or Meng Hua to choose whether Lady Inanis helps. These choices work independently of quest completion and carry over when you retry. Boss rush and daily challenges keep their usual rules.
+- **Encounter choices.** Individual replays let you choose whether Red joins the Chief Disciple of the Seven-Stars Formation, allies appear for Leng Tu, or Lady Inanis helps against Meng Hua. Your choice carries over when you retry. All-bosses rush, endless rush and daily challenges keep their previous encounter rules.
 - **Fight HUD.** Open **Replay a boss → Options → Fight HUD** to switch **Fight timer** and **Hit counter** on or off independently. Hiding the timer also hides your personal best during combat. Both stats still appear in your results. The switches leave records, medals, and Hitless mode unchanged.
 - **Phase checkpoints and medicine refills.** **F8**, **Fight again**, and **Retry** after defeat or a failed Hitless attempt restore health and refill both equipped medicines to their upgraded limits. The HUD refreshes both counts. Turn on **Replay a boss → Options → Phase checkpoints** to retry the phase you reached. F8 and Fight again always restart from phase one.
 - **Weapon revivals.** Eligible revival abilities, including Infernal Rouge’s Bloodline Rebirth and the revival from Inanis’ Radiant Fan, can activate before the defeat screen appears.
@@ -57,7 +77,7 @@ platform/steam/ue4ss/Mods/BossReplay/Scripts/main.lua
 | **Huangxing** | The camera pans up while the upper arena loads. The mod plays the Phase 2 scene when it can find it and shows a camera view of Huangxing otherwise. Health, time, and checkpoints carry over. If the upper floor fails to load, combat continues below. |
 | **Mu Xiaokui** | Iron Fiend and Jade Dancer remain in her third phase. Their separate Village of Lu entries have been removed. |
 | **Chief Disciple of the Seven-Stars Formation** | One menu entry covers both phases. Sword of Despair is phase two, where Red can join if you selected her. |
-| **Leng Tu** | Replays start with the Scavenger, even if the story saved a later wave. With allies enabled, Peng Meng joins the opening fight. Arena cleanup keeps all six allies in the fight. |
+| **Leng Tu** | Only the replay summoner fights. He opens with the Scavenger, summons the puppet waves, then faces Soul himself. A second story copy is temporarily hidden and paused. With allies enabled, Peng Meng joins the opening fight. |
 | **Meng Hua** | The replay waits for Lady Inanis’s temporary HP limit to clear before checking for a finishing blow. |
 
 ### Cutscenes

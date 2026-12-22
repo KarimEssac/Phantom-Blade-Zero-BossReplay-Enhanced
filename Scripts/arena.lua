@@ -48,6 +48,49 @@ local function aiOf(o)
   return c
 end
 
+-- A wave helper can share its summoner with the puppets. Retire only the
+-- helper, never its owner or spawner, and do not generate a kill.
+function M.dismissHelper(o)
+  if not valid(o) then return end
+  local ai = aiOf(o)
+  if ai then pcall(function() ai:StopAI() end) end
+  pcall(function() o:SetActorEnableCollision(false) end)
+  pcall(function() o:SetActorHiddenInGame(true) end)
+  local ok, result = pcall(function() return o:Vanish() end)
+  if not ok or result == false then
+    pcall(function() o.CustomTimeDilation = 0.0 end)
+  end
+end
+
+-- The story can wake a second Leng Tu after the intro. Do not despawn
+-- his story spawner, even when the player has already met him.
+function M.holdLengTu(o)
+  if not valid(o) then return end
+  local addr = o:GetAddress()
+  local r = removing[addr]
+  if r and r.how ~= 'kept' then return end
+  local ai = aiOf(o)
+  if not r then
+    r = { how = 'kept', hidden = o.bHidden == true, collision = true, dilation = o.CustomTimeDilation or 1 }
+    pcall(function() r.collision = o:GetActorEnableCollision() end)
+    frozen[Find.keep(o)] = 'BP_Monster_LengTu_C'
+    removing[addr] = r
+    print('[BossReplay] Suspended a second Leng Tu for this replay\n')
+  end
+  if ai and r.resume == nil then
+    r.resume = true
+    pcall(function() r.resume = ai.bAIStarted ~= false end)
+  end
+  if ai then
+    pcall(function()
+      if not r.stopped or ai.bAIStarted == true then ai:StopAI(); r.stopped = true end
+    end)
+  end
+  pcall(function() o:SetActorHiddenInGame(true) end)
+  pcall(function() o:SetActorEnableCollision(false) end)
+  pcall(function() o.CustomTimeDilation = 0.0 end)
+end
+
 -- keep = true: only hidden and frozen, never despawned (a story boss you have not reached yet: its
 -- spawner's despawn can be saved and the story then never spawns it again)
 function M.removeActor(o, allowVanish, keep)
@@ -103,10 +146,11 @@ function M.releaseFrozen()
   for addr, cls in pairs(frozen) do
     local o = live(cls, addr)
     if o then
-      pcall(function() o.CustomTimeDilation = 1.0 end)
-      pcall(function() o:SetActorEnableCollision(true) end)
-      pcall(function() o:SetActorHiddenInGame(false) end)
-      local ai = aiOf(o); if ai then pcall(function() ai:StartAI() end) end
+      local r = removing[addr] or {}
+      pcall(function() o.CustomTimeDilation = r.dilation or 1.0 end)
+      pcall(function() o:SetActorEnableCollision(r.collision ~= false) end)
+      pcall(function() o:SetActorHiddenInGame(r.hidden == true) end)
+      local ai = aiOf(o); if ai and r.resume ~= false then pcall(function() ai:StartAI() end) end
       n = n + 1
     end
   end
@@ -123,9 +167,10 @@ function M.resetRemovals() removing, frozen, spIndex = {}, {}, nil end
 local layerPrev = {} -- data layer instance address -> previous runtime state
 local mirrorwoodBefore
 local flowerVisibility = {}
-local function layerManager()
+local function layerManager(scope)
   for _, m in ipairs(FindAllOf('DataLayerManager') or {}) do
-    if not m:GetFullName():find('Default__', 1, true) then return m end
+    local name = m:GetFullName()
+    if not name:find('Default__', 1, true) and (not scope or name:find(scope, 1, true)) then return m end
   end
 end
 
@@ -138,13 +183,13 @@ local function setLayerState(manager, layer, state)
   return true
 end
 
-function M.activateLayers(cellName)
+function M.activateLayers(cellName, scope)
   if not cellName then return 0 end
-  local m = layerManager(); if not m then return 0 end
+  local m = layerManager(scope); if not m then return 0 end
   local names = {}
   for _, c in ipairs(FindAllOf('WorldPartitionRuntimeLevelStreamingCell') or {}) do
     local ok, n = pcall(function() return c:GetFName():ToString() end)
-    if ok and n == cellName then
+    if ok and n == cellName and (not scope or c:GetFullName():find(scope, 1, true)) then
       pcall(function() c.DataLayers.DataLayers:ForEach(function(_, e) names[#names + 1] = e:get():ToString() end) end)
       break
     end
@@ -162,7 +207,15 @@ function M.activateLayers(cellName)
       -- arena's streaming down (Jian Ou, Wu Lengshuang did not load in time)
       local lower = short:lower()
       if lower:find('rtx', 1, true) or lower:find('dlss', 1, true) then return end
-      if setLayerState(m, d, 2) then -- 2 = Activated
+      -- A temporary instance is removed wholesale. Never restore its layers
+      -- through the persistent world's manager.
+      local changed
+      if scope then
+        changed = m:GetDataLayerInstanceRuntimeState(d) ~= 2 and m:SetDataLayerInstanceRuntimeState(d, 2, false) ~= false
+      else
+        changed = setLayerState(m, d, 2)
+      end
+      if changed then -- 2 = Activated
         n = n + 1
         M.lastActivated[#M.lastActivated + 1] = short
       end

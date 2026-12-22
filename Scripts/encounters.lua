@@ -1,4 +1,4 @@
--- Per-attempt encounter choices. A nil choice (e.g. a rush) leaves story checks alone.
+-- Per-attempt encounter choices. A nil choice leaves story checks alone.
 local M = {}
 local Find = require('find')
 local LAKE = 'dhy.结局条件.湖心秘密'
@@ -6,6 +6,11 @@ local CHIEF = 'BP_Monster_HuaShan_Blue'
 local SWORD = 'BP_Monster_HuaShan_JianOu'
 local EMEI = '/PBZCombatAsset/ActorData/Mobs/034_EMei/'
 M.redRow = 'BP_Monster_EMei_Sword_JianZhen'
+
+function M.hasChoice(row)
+  return row == CHIEF or row == 'BP_Monster_LengTu' or row == 'BP_Monster_MengHua'
+    or row == 'BP_Monster_YuCong_P1'
+end
 
 -- Leng Tu is one pawn for the whole fight. His OnInitTags passive can
 -- activate a saved wave even on a fresh replay spawner. Change only the
@@ -29,6 +34,72 @@ function M.prepareLengTu(f, boss, pal, ownedTags, log)
     end
   end
   if #resumed > 0 then log('Leng Tu: starting at P1 instead of ' .. table.concat(resumed, ', ')) end
+end
+
+-- Some of the assistance NPCs can miss their exit in a detached replay.
+-- Assign each new actor to the summoning wave in which it actually appears.
+-- The other three helpers already leave on their own.
+local helpers = {
+  BP_Monster_HuaShan_Blue_NPC_C = 'Chief Disciple',
+  BP_Monster_EMei_Sword_NPC_C = 'Red',
+  BP_Monster_LionDancer_P2_NPC_C = 'Lion Dancer',
+}
+local waves = { Scavenger=1, GuiChai=2, YuBi=3, FemaleDolls=4, LeiDang=5 }
+
+function M.lengSummon(tr, f, name)
+  local index = waves[name]
+  if not index or tr.startRow ~= 'BP_Monster_LengTu' or f.row ~= tr.startRow
+    or tr.support == false or f.deadAt or f.diedEvent then return end
+  local last = f.lengWave
+  if last and index <= last.index then return end
+  -- The hook runs inside AI event dispatch. Only record the transition here.
+  f.lengWave = { index=index, name=name, members=last and last.members or {} }
+end
+
+-- Use the existing arena scan. Only scalar identities survive the scan, so
+-- an actor address reused after a despawn cannot inherit another NPC's exit.
+function M.observeLeng(scan, tr, o, cn, dead)
+  local helper = helpers[cn]
+  if not helper and not cn:match('^BP_Monster_.+_LengTu_C$') and not cn:match('Doll_.*_Stand_C$') then return end
+  local addr = o:GetAddress()
+  if tr.preChars and tr.preChars[addr] then return end
+  local key = o:GetFullName()
+  if key:find('_UAID_', 1, true) then return end
+  local wave = scan.wave
+  local member = wave.members[key]
+  if not member or member.addr ~= addr then
+    local pos, a = o:K2_GetActorLocation(), tr.arena
+    local r = math.max(8000, (tr.wallR or 0) + 300)
+    if math.abs(pos.Z-a.z) > 4000 or (pos.X-a.x)^2 + (pos.Y-a.y)^2 > r^2 then return end
+    member = { addr=addr, index=wave.index }
+    wave.members[key] = member
+  end
+  if helper then
+    scan[#scan+1] = { actor=o, member=member, name=helper }
+  elseif member.index == wave.index and not dead(o, true) then
+    scan.alive = true
+  end
+end
+
+function M.finishLengScan(scan, dismiss, log)
+  local wave = scan.wave
+  -- Require a live puppet first. The gap before the first spawn is not
+  -- the end of the wave. A second clear scan allows staggered spawns.
+  if scan.alive then
+    wave.seen, wave.clear = true, 0
+  elseif wave.seen then
+    wave.clear = wave.clear + 1
+  end
+  for _, entry in ipairs(scan) do
+    local m = entry.member
+    if m.index < wave.index or (wave.clear or 0) >= 2 then
+      if not m.dismissed then
+        dismiss(entry.actor)
+        m.dismissed = true
+        log('Leng Tu: dismissed ' .. entry.name .. ' after wave ' .. m.index)
+      end
+    end
+  end
 end
 
 -- The two passives and Leng Tu's execution timelines read the same story flag.
