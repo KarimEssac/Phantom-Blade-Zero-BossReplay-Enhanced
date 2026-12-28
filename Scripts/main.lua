@@ -17,10 +17,9 @@ local Find     = require('find')
 local okMusic, MusicData = pcall(require, 'music')
 if not okMusic or type(MusicData) ~= 'table' then MusicData = {} end
 
-local VERSION = '4.3.6'
+local VERSION = '4.3.7'
 local YUCONG_PHASES = { 'BP_Monster_YuCong_P1', 'BP_Monster_YuCong', 'BP_Monster_YuCong_Bing' }
 
-local Hometown = require('hometown')
 local function log(m) print('[BossReplay] ' .. tostring(m) .. '\n') end
 -- (developer step trace: only when the dev harness sets _G.BR_TRACE)
 local function trace(m) if rawget(_G, 'BR_TRACE') then print('[BossReplay] [trace] ' .. tostring(m) .. '\n') end end
@@ -586,9 +585,13 @@ end
 ----------------------------------------------------------------------------- state
 local S = {
   recovery = require('recovery'),
+  rescue = require('rescue'),
+  scaling = require('scaling'),
+  bellReturn = require('bellreturn'),
   moyuan = require('moyuan'),
   rewards = require('rewards'),
   encounters = require('encounters'),
+  entourage = require('entourage'),
   outlaw = require('outlaw'),
   guardians = require('guardians'),
   soulrend = require('soulrend'),
@@ -618,7 +621,7 @@ end
 local function nextPhaseOf(row)
   if not C.AutoNextPhase and row ~= YUCONG_PHASES[1] and row ~= YUCONG_PHASES[2] then return nil end
   local ok, n = pcall(Bosses.nextPhase, catalogue(), row, C.ExtraPhases)
-  -- a phase continues in the same map (the prologue Zuo Shang is not the final fight's phase 1)
+  -- a phase continues in the same map
   local function lvlOf(r) local a = Arenas[r]; return a and a.lvl end
   if ok and n and Arenas[n] and lvlOf(n) == lvlOf(row) then return n end
   return nil
@@ -702,7 +705,7 @@ end
 -- not move: the answer is kept for the current world (S.refined, cleared on level load).
 local SPAWNER_CLASS = '/SGameAI/Tools/Spawner/BP_AISpawner.BP_AISpawner_C'
 local function refineArena(a)
-  if a.hometown or not a.id or a.id == 'None' then return a end
+  if not a.id or a.id == 'None' then return a end
   S.refined = S.refined or {}
   local key = a.id .. '@' .. tostring(a.lvl)
   if S.refined[key] then return S.refined[key] end
@@ -725,7 +728,6 @@ end
 -- The arena a phase of a trip is fought in: the boss's own, or the arena picked for the trip
 -- (arena option: random or chosen). In a borrowed arena every phase uses that arena's spawn point.
 local function arenaOf(tr, row)
-  if tr and tr.arena and tr.arena.hometown then return tr.arena end
   if tr and tr.arenaRow and Arenas[tr.arenaRow] then return Arenas[tr.arenaRow] end
   local a = Arenas[row]
   -- Huangxing explicitly streams his second arena before spawning there.
@@ -772,7 +774,7 @@ end
 
 -- only: index in TRIGGER_CLASSES (one list), or nil for all of them.
 local function disableTriggers(a, only)
-  if not C.DisableStoryTriggers and not a.hometown then return end
+  if not C.DisableStoryTriggers then return end
   local p = player(); if not p then return end
   local r = C.TriggerRadius or 15000
   local t = now()
@@ -814,8 +816,8 @@ local function restoreTriggers()
   if n > 0 then log('restored ' .. n .. ' story triggers') end
 end
 
-local function saveVeto(on, temporaryLevel)
-  if S.vetoOn == on or (on and not C.BlockSaves and not temporaryLevel) then return end
+local function saveVeto(on)
+  if S.vetoOn == on or (on and not C.BlockSaves) then return end
   local sls = Find.first('PBZSaveLoadSubsystem'); if not valid(sls) then return end
   local ok, e = pcall(function()
     if on then sls:EnterSaveVeto(FName('BossReplay'), 0) else sls:ExitSaveVeto(FName('BossReplay')) end
@@ -869,6 +871,9 @@ local function belongsToFight(o, cn, tr)
   if tr.preChars and tr.preChars[o:GetAddress()] then return false end -- there before the boss: a story monster
   local f = S.fight
   if not f then return true end -- between two phases: newcomers are the fight's
+  -- Final Dance requires executing the last disciple. Keep new disciples
+  -- beyond 40 m even when neither owner nor instigator identifies the boss.
+  if f.row == 'BP_Monster_LionDancer_P2' and cn:match('^BP_Monster_DaTouWaWa_.+_C$') then return true end
   -- the boss's own companion classes (<Boss>_Stand, ...)
   local base = f.cls:gsub('_C$', '')
   if cn:sub(1, #base + 1) == base .. '_' then return true end
@@ -910,6 +915,11 @@ local function sweepArena(a, tr, all)
         local ok, err = pcall(S.encounters.observeLeng, scan, tr, o, cn, deathState)
         if not ok then scan.failed = err end
       end
+      if not all and f and f.row == S.entourage.xue and not f.fallback and tr
+        and cn:match('^BP_Monster_FemaleThug_.+_ForXiaoXue_C$') and not (tr.preChars and tr.preChars[addr]) then
+        local l = o:K2_GetActorLocation()
+        if (l.X-a.x)^2 + (l.Y-a.y)^2 < 8500^2 and math.abs(l.Z-a.z) < 3500 then f.native = true end
+      end
       local row = BOSS_CLASS[cn]
       local story = row and C.RemoveStoryBosses
       -- (a boss that is part of another boss's fight is its crew, not a story copy: Acolyte Hansui
@@ -937,8 +947,8 @@ local function sweepArena(a, tr, all)
           or (inside and not all and f and f.row == S.outlaw.row and f.bossAddr
             and S.outlaw.linked(o, live(f.cls, f.bossAddr)))
         local helper = false
-        if inside and not all and f and f.guardians then
-          for _, ally in ipairs(f.guardians) do
+        if inside and not all and f and S.crew and (f.guardians or f.slots) then
+          for _, ally in ipairs(S.crew) do
             if ally.bossAddr == addr or fromOurSpawner(o, ally) then helper = true; break end
           end
         end
@@ -961,7 +971,10 @@ local function sweepArena(a, tr, all)
           elseif story then
             -- (the story's copy of the boss being fought: its stats carry your game difficulty)
             if f and cn == f.cls and S.captureStory then pcall(S.captureStory, f.row, o) end
-            local how = Arena.removeActor(o, false, a.hometown or Bosses.keepStoryActor(row) or not metInStory(row))
+            if row == S.entourage.xue then
+              pcall(function() Find.first('PBZHUDLayout'):UnRegisterBossHPBar(o) end)
+            end
+            local how = Arena.removeActor(o, false, Bosses.keepStoryActor(row) or not metInStory(row))
             if how and how ~= 'pending' then log('removed story boss ' .. row .. ' (' .. how .. ')') end
           elseif all or not belongsToFight(o, cn, tr) then
             local how = Arena.removeActor(o)
@@ -1098,7 +1111,7 @@ S.repairTick = function()
   for _, r in ipairs(C.RepairStoryBosses or {}) do forced[r] = true end
   for row, later in pairs(C.ExtraPhases or {}) do previous[later] = row end
   for row, a in pairs(Arenas) do
-    if not Bosses.keepStoryActor(row) and a.lvl == lvl and a.id and a.id ~= 'None' and a.lvl ~= Hometown.level then
+    if not Bosses.keepStoryActor(row) and a.lvl == lvl and a.id and a.id ~= 'None' then
       local first = previous[row] or row
       local replayed = Records.replayed and (Records.replayed(row) or (first ~= row and Records.replayed(first)))
       if forced[row] or forced[first] or (replayed and not metInStory(first)) then
@@ -1358,6 +1371,7 @@ do
 end
 local function currentDiff()
   if S.daily and S.daily.diff then return S.daily.diff end
+  if S.rush and S.rush.difficulty then return S.rush.difficulty end
   local lv = diffLevels()
   for _, d in ipairs(lv) do if d.id == diffId then return d end end
   return lv[1]
@@ -1390,8 +1404,6 @@ local function withAttributes(wanted, fn)
   return done
 end
 
-local MULTIPLY = 1 -- EGameplayModOp::MultiplyAdditive
-
 -- Your game difficulty (and New Game+) is applied by the game to the bosses its story spawns, not
 -- to a replay's own boss: on Hellwalker the replayed bosses had far less health and poise than in the
 -- story (townnet). The story's copy of a boss, met in its arena, carries those stats: they are kept
@@ -1409,40 +1421,56 @@ do
   end
 end
 -- (fields of S, not locals: the main chunk is at Lua's limit of 200)
-S.statsOf = function(o)
-  local v = {}
-  pcall(function()
-    local set = o.AttributeSetBase
-    for n, k in pairs({ Health_Max = 'hp', Shachi_Max = 'poise', Attack = 'atk', ShachiAttack = 'satk' }) do v[k] = set[n].CurrentValue end
+S.statsOf = S.scaling.stats
+
+-- These four attributes have individual override effects as well as
+-- entries in the global combat config. Either source can load first.
+function S.writeStat(actor, name, value)
+  if overrideAttr(actor, name, value)
+    and math.abs(actor.AttributeSetBase[name].CurrentValue-value) <= math.max(0.001,value*0.00001) then return true end
+  local u = StaticFindObject('/Script/SGameAttributes.Default__AttributeUtils')
+  if not valid(u) then return false end
+  local applied = false
+  withAttributes({[name]=true}, function(_, attr)
+    u:ModifyCharacterAttributeValue(actor, attr, OVERRIDE, value)
+    applied = true
   end)
-  return v.hp and v or nil
+  return applied
 end
--- multiplies the boss's attributes by ratio[attribute] (and fills its health and poise bars)
-S.multiplyAttrs = function(b, mult)
-  local U = StaticFindObject('/Script/SGameAttributes.Default__AttributeUtils')
-  if not valid(U) then return {} end
-  local wanted = {}
-  for n, m in pairs(mult) do if m and math.abs(m - 1) > 0.001 then wanted[n] = true end end
-  local done = {}
-  withAttributes(wanted, function(name, attr)
-    U:ModifyCharacterAttributeValue(b, attr, MULTIPLY, mult[name])
-    done[#done + 1] = name
-  end)
-  local hm, sm
-  pcall(function()
-    local set = b.AttributeSetBase
-    hm, sm = set.Health_Max.CurrentValue, set.Shachi_Max.CurrentValue
-    set.Health.BaseValue = hm; set.Health.CurrentValue = hm
-    set.Shachi.BaseValue = sm; set.Shachi.CurrentValue = sm
-  end)
-  -- the same values again through the game's effect, so the boss's bars show them
-  overrideAttr(b, 'Health', hm)
-  overrideAttr(b, 'Shachi', sm)
-  return done
+
+local function scaleBoss(b, entry)
+  local f = S.fight
+  entry = entry or (f and f.bossAddr == b:GetAddress() and f) or {}
+  if entry.body or entry.down or entry.deadAt or entry.diedEvent then return end
+  local d = currentDiff()
+  entry.scaleAt = now() + 0.15
+  if entry.story == nil then
+    entry.story = (entry == f and entry.row ~= S.entourage.xue and S.storyStats[entry.row]) or false
+  end
+  local story = entry.story
+  if entry.row == S.outlaw.row and story and not S.outlaw.validStats(story, entry.base or S.statsOf(b)) then
+    entry.story, story = false, nil
+  end
+  local tester = S.tester and (C.TesterBossHealth or 0.15)
+  local ok, ready = pcall(S.scaling.apply, entry, b, d, story, tester, S.writeStat)
+  if ok and ready then
+    entry.scaleAt = now() + 0.6
+    if not entry.scaled and entry == f and (story or d.id ~= 'story') then
+      log(string.format('difficulty %s: %s, max HP %.1f', d.id, entry.row, entry.targets.hp))
+    end
+    entry.scaled = true
+  elseif not entry.scaleWarned and now() - (entry.startedAt or now()) > 3 then
+    entry.scaleWarned = true
+    log('waiting for boss attributes: ' .. tostring(entry.row) .. (ok and '' or ' ' .. tostring(ready)))
+  end
+  return ok and ready
 end
+
 -- the story's copy of the fight's boss, seen in its arena: its stats are kept, and given to the
 -- replay boss already there
 S.captureStory = function(row, o)
+  -- The story spawns short-lived bodies with a fraction of Xue's full stats.
+  if row == S.entourage.xue then return end
   local v = S.statsOf(o); if not v then return end
   local fi = S.fight
   if row == S.outlaw.row and not S.outlaw.validStats(v, fi and fi.base) then return end
@@ -1456,63 +1484,13 @@ S.captureStory = function(row, o)
     end
   end
   if row == S.outlaw.row and (not S.trip or S.trip.phase ~= 'settle') then return end
-  if fi and fi.row == row and fi.base and not fi.matched then
+  if fi and fi.row == row and not fi.sampledStory and fi.cls == row .. '_C' then
     local b = live(fi.cls, fi.bossAddr)
     if b then
-      fi.matched = true
-      local r = function(k) local x = v[k] / math.max(fi.base[k], 0.001); return math.max(0.3, math.min(x, 50)) end
-      local m = { Health_Max = S.tester and 1 or r('hp'), Shachi_Max = r('poise'), Attack = r('atk'), ShachiAttack = r('satk') }
-      S.multiplyAttrs(b, m)
-      log(string.format('matched the story boss (your game difficulty): x%s HP, x%s poise, x%s damage', fmtMult(m.Health_Max), fmtMult(m.Shachi_Max), fmtMult(m.Attack)))
+      fi.story, fi.sampledStory = v, true
+      scaleBoss(b, fi)
     end
   end
-end
-
-local function scaleBoss(b)
-  local d0 = currentDiff()
-  local d = { id = d0.id, hp = d0.hp, dmg = d0.dmg, poise = d0.poise }
-  -- (tester mode: the boss at TesterBossHealth of its normal health whatever the difficulty; on
-  -- Legendary 15 % of x5 still left it at 75 %)
-  if S.tester then d.hp = C.TesterBossHealth or 0.15; d.poise = 1; d.id = d.id .. '+tester' end
-  -- the story boss's stats (your game difficulty), when known for this boss
-  local fi = S.fight
-  local st = { hp = 1, poise = 1, atk = 1, satk = 1 }
-  if fi and fi.bossAddr == b:GetAddress() then
-    fi.base = S.statsOf(b)
-    local v = S.storyStats[fi.row]
-    if fi.row == S.outlaw.row then
-      if fi.base and not S.outlaw.validStats(fi.base) then fi.base = nil end
-      if v and not S.outlaw.validStats(v, fi.base) then v = nil end
-    end
-    if v and fi.base then
-      fi.matched = true
-      for k in pairs(st) do st[k] = math.max(0.3, math.min(v[k] / math.max(fi.base[k], 0.001), 50)) end
-      if S.tester then st.hp = 1 end
-      log(string.format('matched the story boss (your game difficulty): x%s HP, x%s poise, x%s damage', fmtMult(st.hp), fmtMult(st.poise), fmtMult(st.atk)))
-    end
-  end
-  if (d.hp or 1) == 1 and (d.dmg or 1) == 1 and (d.poise or 1) == 1 and st.hp == 1 and st.poise == 1 and st.atk == 1 then return end
-  local U = StaticFindObject('/Script/SGameAttributes.Default__AttributeUtils')
-  if not valid(U) then log('difficulty: AttributeUtils not found'); return end
-  local mult = { Health_Max = (d.hp or 1) * st.hp, Attack = (d.dmg or 1) * st.atk, ShachiAttack = (d.dmg or 1) * st.satk, Shachi_Max = (d.poise or 1) * st.poise }
-  local wanted = {}
-  for n, m in pairs(mult) do if m and m ~= 1 then wanted[n] = true end end
-  local done = {}
-  withAttributes(wanted, function(name, attr)
-    U:ModifyCharacterAttributeValue(b, attr, MULTIPLY, mult[name])
-    done[#done + 1] = name
-  end)
-  local hm, sm
-  pcall(function()
-    local set = b.AttributeSetBase
-    hm, sm = set.Health_Max.CurrentValue, set.Shachi_Max.CurrentValue
-    set.Health.BaseValue = hm; set.Health.CurrentValue = hm
-    set.Shachi.BaseValue = sm; set.Shachi.CurrentValue = sm
-  end)
-  -- the same values again through the game's effect, so the boss's bars show them
-  overrideAttr(b, 'Health', hm)
-  overrideAttr(b, 'Shachi', sm)
-  log(string.format('difficulty %s: x%s HP, x%s damage, x%s poise (%s)', d.id, fmtMult(d.hp or 1), fmtMult(d.dmg or 1), fmtMult(d.poise or 1), table.concat(done, ' ')))
 end
 
 -- Option "execution on guard break": the boss's execution threshold while its guard is broken
@@ -1628,20 +1606,22 @@ end
 -- A boss's troop that the story spawns through its encounter (config CrewSpawn: the six white
 -- disciples of the Seven-Stars Formation, never there in a replay): our own spawners behind the
 -- boss once its intro is over. on = false: removed (the fight is over or restarts).
+function S.removeHelper(c)
+  local sp = live('BP_AISpawner_C', c.sp or c.spawnerAddr)
+  if sp then
+    if c.spawnerAddr and not c.bossAddr then pcall(function() sp:CancelPendingSpawn() end) end
+    pcall(function() local ai = sp.SpawnedAI; if valid(ai) then Arena.removeActor(ai, true) end end)
+    pcall(function() sp:K2_DestroyActor() end)
+  elseif c.bossAddr then
+    local actor = live(c.cls, c.bossAddr)
+    if actor then pcall(Arena.removeActor, actor, true) end
+  end
+  if c.bossAddr then S.ours[c.bossAddr] = nil end
+end
+
 local function crewSpawn(on, f)
   if not on then
-    for _, c in ipairs(S.crew or {}) do
-      local sp = live('BP_AISpawner_C', c.sp or c.spawnerAddr)
-      if sp then
-        if c.spawnerAddr and not c.bossAddr then pcall(function() sp:CancelPendingSpawn() end) end
-        pcall(function() local ai = sp.SpawnedAI; if valid(ai) then Arena.removeActor(ai, true) end end)
-        pcall(function() sp:K2_DestroyActor() end)
-      elseif c.bossAddr then
-        local actor = live(c.cls, c.bossAddr)
-        if actor then pcall(Arena.removeActor, actor, true) end
-      end
-      if c.bossAddr then S.ours[c.bossAddr] = nil end
-    end
+    for _, c in ipairs(S.crew or {}) do S.removeHelper(c) end
     S.crew = nil
     return
   end
@@ -1670,16 +1650,19 @@ local function despawnFight()
   pcall(crewSpawn, false)
   local f = S.fight; S.fight = nil
   if not f then return end
-  for _, m in ipairs(f.mates or {}) do
-    local mb = m.bossAddr and live(m.cls, m.bossAddr)
-    if mb then Arena.removeActor(mb, true) end
-    local msp = live('BP_AISpawner_C', m.spawnerAddr)
-    if msp then pcall(function() msp:K2_DestroyActor() end) end
+  if f.row == S.entourage.xue then S.entourage.stop(f, ASL, live(f.cls, f.bossAddr)) end
+  local function retire(entry)
+    local actor = live(entry.cls, entry.bossAddr)
+    local sp = live('BP_AISpawner_C', entry.spawnerAddr)
+    if actor then
+      Arena.removeActor(actor, true)
+    elseif sp and not entry.bossAddr then
+      pcall(function() sp:CancelPendingSpawn() end)
+    end
+    if sp then pcall(function() sp:K2_DestroyActor() end) end
   end
-  local b = live(f.cls, f.bossAddr)
-  if b then Arena.removeActor(b, true) end
-  local sp = live('BP_AISpawner_C', f.spawnerAddr)
-  if sp then pcall(function() sp:K2_DestroyActor() end) end
+  for _, m in ipairs(f.mates or {}) do retire(m) end
+  retire(f)
 end
 
 function S.refreshMirrorwoodFlowers(tr)
@@ -1820,22 +1803,6 @@ local function endTrip(msg, keepVeto)
   end
   S.codexSnap = nil
   destroyStreamer()
-  if tr and tr.homeLevel then
-    -- Emergency exits (for example a spawn timeout) can bypass return-settle.
-    local o = tr.origin
-    if tr.homeEntered and pl and not tr.playerDead and levelName() == o.lvl then
-      teleportPlayer(o.x, o.y, o.z + 95, o.yaw)
-      holdPlayer(true)
-      S.landing = { x = o.x, y = o.y, z = o.z, yaw = o.yaw, lvl = o.lvl, bell = o.bell,
-        days0 = tr.days0, at = now(), untilT = now() + 25, held = true }
-    end
-    local ok, err = pcall(Hometown.close, tr)
-    if not ok then log('hometown unload failed: ' .. tostring(err)) end
-    -- The isolated actors belong to the outgoing copy. Don't reactivate
-    -- its story triggers or AI while the engine removes the level.
-    S.trig, S.hiddenNPC = {}, nil
-    Arena.resetRemovals()
-  end
   restoreTriggers()
   local nl, previousSky = Arena.restoreLayers(); if nl > 0 then log('restored ' .. nl .. ' data layers') end
   Arena.releaseFrozen()
@@ -1856,10 +1823,12 @@ end
 
 -- dormant: spawn with AI off; it starts when the player comes close or hits it.
 -- A boss through our own spawner at its arena spot: { row, cls, spawnerAddr }.
-local function makeSpawner(row, dormant, allySpot)
+local function makeSpawner(row, dormant, allySpot, enemySpot)
   libs()
   local a, ref, companion
-  if allySpot then
+  if enemySpot then
+    a, ref = enemySpot, S.entourage.classRef(K, Bosses, row)
+  elseif allySpot then
     a = allySpot
     ref, companion = S.guardians.classRef(K, Bosses.enemyClassRef(row), row)
   elseif row == S.encounters.redRow then
@@ -2047,18 +2016,17 @@ local function arrive()
     r = n
   end
   -- the boss's own intro cutscene (the sequence named in its spawner ID), played once the screen
-  -- fades in. Prologue sequences use absolute story coordinates outside the instance.
+  -- fades in.
   tr.pendingIntro, tr.introPlayed = nil, nil
   if tr.mountainMove then
     if not tr.mountainFallback and C.PlayCutscenes ~= false then
       tr.pendingIntro = tr.cutFor[tr.row]
       log('Huangxing: ' .. (tr.pendingIntro and ('transition ' .. tr.pendingIntro.path) or 'using arena camera transition'))
     end
-  elseif OPT.intro and C.PlayCutscenes ~= false and not a.hometown and not tr.arenaRow and not tr.retryPhase then
+  elseif OPT.intro and C.PlayCutscenes ~= false and not tr.arenaRow and not tr.retryPhase then
     local ok, info = pcall(Cut.find, Arenas[tr.row] and Arenas[tr.row].id)
     if ok and info then tr.pendingIntro = info; log('intro cutscene: ' .. info.path) end
   end
-  if a.hometown then tr.homeEntered = true end
   teleportPlayer(px, py, pz + 100, face)
   holdPlayer(true)
   -- characters already here are not the boss's summons
@@ -2164,14 +2132,13 @@ local function beginFight()
 end
 
 -- Arenas a boss can be fought in (arena option): every boss's own arena, once each, in menu order
--- Temporary prologue instances are reserved for their two fights.
 local function arenaList()
   local list, seen = {}, {}
   for _, r in ipairs(catalogue().regions) do
     for _, e in ipairs(bossEntries(r)) do
       local a = Arenas[e.start]
       local key = a and string.format('%s@%.0f,%.0f', a.lvl, a.x, a.y)
-      if a and a.lvl ~= Hometown.level and not seen[key] then
+      if a and not seen[key] then
         seen[key] = true
         list[#list + 1] = { row = e.start, name = e.name, region = r }
       end
@@ -2217,8 +2184,6 @@ local function startTrip(row, bm, fixedOrigin, arenaRow, checkpoint, defeatRetry
   origin = origin or {}
   origin.bell = bellId ~= '' and bellId or 'None'
   origin.lvl = origin.lvl or levelName()
-  a = Hometown.place(a, origin)
-  if not a then toast(L().noarena, 4); return end
   if valid(bm) then pcall(function() bm:DeactivateWidget() end) end
   local first, idx, total = checkpoint and checkpoint.row or row, checkpoint and checkpoint.idx or 1, 1
   if row == YUCONG_PHASES[1] then
@@ -2255,13 +2220,14 @@ local function startTrip(row, bm, fixedOrigin, arenaRow, checkpoint, defeatRetry
     idx = idx, total = total, retryPhase = checkpoint, defeatRetry = defeatRetry or checkpoint ~= nil,
     arenaRow = arenaRow, dustBase = dust0, support = support,
     dropSources = OPT.drops and (checkpoint and checkpoint.drops or {}) or nil }
+  S.checkReturn = nil
   -- remaining days too: some story flows around an arena take a day (ChangeDaysLeft)
   pcall(function() local p0 = player(); local d0 = p0 and p0.RemainingDays; if d0 and d0 > 0 then S.trip.days0 = d0 end end)
   log(string.format('trip %s -> %s (%s) from %s/%s%s', row, a.id, a.lvl, origin.bell, tostring(origin.lvl),
     arenaRow and (', in the arena of ' .. arenaRow) or ''))
 end
 
-local function returnToBell()
+local function returnToBell(immediate)
   local tr = S.trip; if not tr then return end
   if tr.soulrend then pcall(S.soulrend.close, tr) end
   S.finishMountainShot(tr)
@@ -2277,9 +2243,11 @@ local function returnToBell()
   -- the smoke gates open before the trip back (its level transfer saves the game)
   pcall(Arena.openFogDoors)
   if not tr.origin.x then endTrip(nil); return end
-  toast(leftRush and (L().rushLeft .. '  ' .. L().back2) or L().back2, 4)
-  tr.phase = 'return-fade'; tr.t = now()
-  fade(true, 0.4)
+  tr.phase, tr.t = 'return-fade', now() - (immediate and 1 or 0)
+  if not immediate then
+    toast(leftRush and (L().rushLeft .. '  ' .. L().back2) or L().back2, 4)
+    fade(true, 0.4)
+  end
 end
 
 ----------------------------------------------------------------------------- fight clock
@@ -2339,9 +2307,7 @@ local function rushRows(region)
   local cat = catalogue()
   for _, r in ipairs(region and { region } or cat.rushRegions or cat.regions) do
     for _, e in ipairs(bossEntries(r)) do
-      -- Only All Bosses skips the two prologue duels. The regional rush
-      -- still uses the complete list, including its temporary hometown map.
-      if (region or Arenas[e.start].lvl ~= Hometown.level) and metInStory(e.start) then
+      if metInStory(e.start) then
         rows[#rows + 1] = e.start
       end
     end
@@ -2352,11 +2318,13 @@ end
 local function startRush(region, bm, refill)
   local rows = rushRows(region)
   if #rows == 0 then return end
-  S.rush = { id = region and region.id or 'all', regional = region ~= nil,
+  S.rush = { id = region and region.id or 'all', regional = region ~= nil, difficulty = currentDiff(),
     rows = rows, i = 1, acc = 0, refill = refill, diff = diffKey() .. (refill and '+refill' or '') }
   startTrip(rows[1], bm)
   if S.trip then S.rush.origin = S.trip.origin else S.rush = nil end
-  if S.rush then log(string.format('boss rush %s: %d bosses', S.rush.id, #rows)) end
+  if S.rush then
+    log(string.format('boss rush %s: %d bosses', S.rush.id, #rows))
+  end
 end
 
 -- Every boss of the catalogue (fight start rows), in a stable order.
@@ -2392,12 +2360,12 @@ local function startDaily(bm)
 end
 
 -- Endless rush: every boss in a random order, one after another, until you lose one. The score
--- is the number of bosses defeated (a record per difficulty).
-local function startEndless(bm)
+-- is the number of bosses defeated, tracked per difficulty and medicine choice.
+local function startEndless(bm, refill)
   local rows = allStarts()
   if #rows == 0 then return end
   for i = #rows, 2, -1 do local j = math.random(i); rows[i], rows[j] = rows[j], rows[i] end
-  S.rush = { id = 'endless', endless = true, rows = rows, i = 1, acc = 0, diff = diffKey() }
+  S.rush = { id = 'endless', endless = true, difficulty = currentDiff(), rows = rows, i = 1, acc = 0, refill = refill, diff = diffKey() .. (refill and '+refill' or '') }
   startTrip(rows[1], bm)
   if S.trip then S.rush.origin = S.trip.origin else S.rush = nil end
   if S.rush then log(string.format('endless rush: %d bosses in a random order', #rows)) end
@@ -2447,7 +2415,6 @@ function S.retryRushTravel(tr, reason, preparing)
   if not preparing then
     despawnFight()
     destroyStreamer()
-    if tr.homeLevel and not tr.homeEntered then pcall(Hometown.close, tr) end
     Arena.removeWalls()
     pcall(Arena.openFogDoors)
     tr.pulled, tr.landed, tr.settle, tr.startSpot = nil, nil, nil, nil
@@ -2478,13 +2445,6 @@ local function nextRushBoss()
   local r = S.rush
   if not r or r.i >= #r.rows then returnToBell(); return end
   local nextIndex, previous = r.i + 1, S.trip
-  -- Leave the temporary map on solid ground before any subsequent trip
-  -- can release the save veto for the game's normal bell transfer.
-  if previous.homeEntered then
-    previous.homeNext, previous.phase, previous.t = true, 'return-fade', now()
-    fade(true, 0.4)
-    return
-  end
   r.advancing = true
   local ok, e = pcall(startTrip, r.rows[nextIndex], nil, r.origin)
   r.advancing = nil
@@ -2509,7 +2469,7 @@ local function showVictory(tr)
     r.acc = r.acc + t
     r.hits = (r.hits or 0) + (tr.hits or 0)
     -- Only the last phase reaches victory. Refill before travel or results.
-    if r.refill and not r.endless then
+    if r.refill then
       local called, ok, detail = pcall(S.recovery.refillMedicine)
       if not called or not ok then log('rush medicine refill failed: ' .. tostring(called and detail or ok)) end
     end
@@ -2856,19 +2816,24 @@ local function checkFloor(tr, p)
   local red = S.fight and S.fight.redEye
   if red and impact then red.hit = true end
   tr.statusDamage, tr.impactDamage = nil, nil
-  if not S.lockOn or tr.phase ~= 'fight' or tr.cut or not p then return end
-  if tr.floorGrace and now() < tr.floorGrace then tr.lastHP = nil; return end -- the heal of a retry lands a frame later
+  if not S.lockOn or tr.phase ~= 'fight' or tr.cut or not p or (tr.floorGrace and now() < tr.floorGrace) then
+    tr.lastHP, tr.floorSince = nil, nil
+    return
+  end
   local h = healthOf(p)
-  if not (h and h.health and h.min) then return end
+  if not (h and h.health and h.min) or (h.max and h.max <= 0) then
+    tr.lastHP, tr.floorSince = nil, nil
+    return
+  end
   -- tester mode: health kept full, no defeat
   if S.tester then
     if h.max and h.health < h.max - 1 then setHealth(p, h.max) end
-    tr.lastHP = nil; return
+    tr.lastHP, tr.floorSince = nil, nil; return
   end
   local g = tr.cutGuard
   if g and now() < g.untilT then
     if g.hp and h.health < g.hp then setHealth(p, g.hp) end
-    tr.lastHP = nil; return
+    tr.lastHP, tr.floorSince = nil, nil; return
   end
   if tr.lastHP and h.health < tr.lastHP - 1 then
     -- A direct hit wins even when a status tick lands in the same update.
@@ -2878,9 +2843,9 @@ local function checkFloor(tr, p)
   end
   tr.lastHP = h.health
   if OPT.hitless and (tr.hits or 0) > 0 then loseFight(tr, 'hitless'); return end
-  -- (held there 0.4 s: a frame on the floor is not a defeat; the "no damage in super armor" option of
-  -- the Auto Perfect Defense mod touches it and ended the fight)
-  if h.health <= h.min + 0.5 then
+  -- GE_LockHealth leaves the player at 0.01 HP. Other effects can hold
+  -- Health_Min at current HP for more than 0.4 s, even at full health.
+  if h.min <= 1 and h.health <= h.min + 0.5 then
     local t = now()
     tr.floorSince = tr.floorSince or t
     if t - tr.floorSince < 0.4 then return end
@@ -2896,7 +2861,7 @@ local function checkFloor(tr, p)
       end
     end
     tr.floorSince, tr.reviveUntil = nil, nil
-    loseFight(tr, 'health floor')
+    loseFight(tr, string.format('health floor (%s, HP %.2f, minimum %.2f)', tr.row, h.health, h.min))
   else
     tr.floorSince, tr.reviveUntil = nil, nil
   end
@@ -3018,7 +2983,7 @@ end
 function S.openArenaLayers(tr, row)
   row = row or tr.row
   local a = arenaOf(tr, row) or tr.arena
-  local ok, n = pcall(Arena.activateLayers, a.cell, a.hometown and Hometown.level or nil)
+  local ok, n = pcall(Arena.activateLayers, a.cell)
   local activated = ok and n > 0
   if activated then log('activated ' .. n .. ' data layers for ' .. row .. ' (' .. table.concat(Arena.lastActivated or {}, ', ') .. ')') end
   local pavilionOk, pavilionChanged = Arena.setFinalPavilion(row, tr.arenaRow)
@@ -3073,31 +3038,43 @@ end
 
 function S.streamArena(tr, p, t)
   local a = tr.arena
-  if a.hometown then
-    saveVeto(true, true)
-    local ok, err = pcall(function()
-      assert(S.vetoOn, 'could not suspend saves for the temporary arena')
-      Hometown.open(tr, p)
-    end)
-    if not ok then
-      log('hometown instance failed: ' .. tostring(err))
-      if not S.retryRushTravel(tr, err) then returnToBell(); toast(string.format(L().fail, L().noload), 5) end
-      return
-    end
-    log('streaming hometown arena ' .. a.id)
-  else
-    local _, changed = S.openArenaLayers(tr)
-    tr.waitForSeason = changed
-  end
+  local _, changed = S.openArenaLayers(tr)
+  tr.waitForSeason = changed
   spawnStreamer(a.x, a.y, a.z)
   tr.phase, tr.t = 'streaming', t
 end
 
 local function tickTrip()
-  local tr = S.trip; if not tr then return end
+  local tr = S.trip
+  if not tr then
+    if S.checkReturn and not S.defeat and now() >= S.checkReturn then
+      S.checkReturn = now() + 1
+      local pawn, level = player(), levelName()
+      if pawn and level and playerAlive(pawn) then
+        S.returnDeadline = S.returnDeadline or now() + 20
+        if now() > S.returnDeadline then S.checkReturn = nil; return end
+        local origin, status = S.bellReturn.lookup(MOD_DIR, Find.first('PBZSaveLoadSubsystem'),
+          level, pawn:K2_GetActorLocation(), bellTarget, nearestBell)
+        if status ~= 'wait' then S.checkReturn = nil end
+        if origin then
+          log('resuming interrupted return to ' .. origin.bell)
+          saveVeto(true)
+          goBackTo(origin)
+        end
+      end
+    end
+    return
+  end
   local t = now()
   local p, pc = player()
   local cur = levelName()
+  if not cur and pc and (tr.phase == 'loading' or tr.phase == 'return-loading')
+    and pc:GetFullName():find('StartMenu', 1, true) then
+    S.trip, S.rush, S.daily = nil, nil, nil
+    saveVeto(false)
+    S.checkReturn = MOD_DIR and t + 2
+    return
+  end
   if tr.startRow == 'BP_Monster_LengTu' or tr.startRow == 'BP_Monster_MengHua' then
     local ok, err = pcall(S.soulrend.update, tr, p, cur, t, spawnActor)
     if not ok then
@@ -3134,11 +3111,11 @@ local function tickTrip()
         -- other region: the game's own level transfer, landing at that region's bell nearest to
         -- the arena (never inside the arena itself, whose story encounter is still live there)
         local ok, e = pcall(function()
-          -- A hometown fight is hosted by the origin world. Only ever use
-          -- the bell coordinates for the persistent level transfer.
-          local land = tr.arena.hometown and tr.origin or nearestBell(tr.arena.lvl, tr.arena)
-          assert(tr.arena.lvl ~= Hometown.level, 'cannot enter story prologue')
+          local land = nearestBell(tr.arena.lvl, tr.arena)
           local sls = assert(Find.first('PBZSaveLoadSubsystem'), 'travel subsystem unavailable')
+          S.bellReturn.arm(MOD_DIR, sls, tr.origin, tr.arena, land)
+          tr.origin.crossed = tr.origin.returnPath ~= nil
+          tr.origin.landing = land
           if S.lockOn then setHealthLock(p, false); S.lockOn = false end -- never saved with the lock on
           saveVeto(false) -- the level transfer needs its own save; the veto is re-armed on arrival
           local target = land and xform(land.x, land.y, land.z, land.yaw) or xform(tr.arena.x, tr.arena.y, tr.arena.z + 150, 0)
@@ -3153,6 +3130,12 @@ local function tickTrip()
         end
         return -- no more reads from the departing world
       else
+        -- A quit-to-menu save can also capture a same-world replay.
+        if MOD_DIR and tr.origin.bell ~= 'None' then
+          local ok, err = pcall(S.bellReturn.arm, MOD_DIR, Find.first('PBZSaveLoadSubsystem'),
+            tr.origin, tr.arena, tr.origin.landing or nearestBell(cur, tr.arena))
+          if not ok then log('could not remember starting bell: ' .. tostring(err)) end
+        end
         S.streamArena(tr, p, t)
       end
     end
@@ -3169,28 +3152,17 @@ local function tickTrip()
     end
 
   elseif tr.phase == 'streaming' then
-    if tr.arena.hometown and not tr.homeVisible then
-      local ok, visible = pcall(Hometown.visible, tr)
-      if ok and visible then
-        tr.homeVisible, tr.t, tr.isoAt, S.trigSeen = true, t, nil, nil
-        S.openArenaLayers(tr)
-      elseif not ok or t - tr.t > (C.StreamTimeout or 45) then
-        log('hometown level unavailable: ' .. tostring(visible))
-        if not S.retryRushTravel(tr, 'hometown level unavailable') then returnToBell(); toast(string.format(L().fail, L().noload), 5) end
-      end
-      return
-    end
     if t - (tr.isoAt or 0) > 0.5 then tr.isoAt = t; isolate(tr.arena) end
     local high = tr.arena.id == 'MBoss02_Seq094'
     local g, _, depth = groundZ(tr.arena.x, tr.arena.y, tr.arena.z)
-    if (high or tr.arena.hometown) and g and (math.abs(g - tr.arena.z) > 600 or (depth or 3000) >= 120) then g = nil end
+    if high and g and (math.abs(g - tr.arena.z) > 600 or (depth or 3000) >= 120) then g = nil end
     if g and t - tr.t > 1.5 and (not tr.waitForSeason or t - tr.t > 5 or streamingDone()) then
       local ok, e = pcall(arrive)
       if not ok then
         if S.retryRushTravel(tr, e) then return end
         endTrip(string.format(L().fail, tostring(e))); fade(false)
       end
-    elseif not tr.arena.hometown and not tr.pulled and p and t - tr.t > (high and 1.5 or 10) then
+    elseif not tr.pulled and p and t - tr.t > (high and 1.5 or 10) then
       -- The arena is slow to stream in (sometimes an area you just left: Jian Ou right after the
       -- Seven Stars Disciple). You are the game's main streaming source: wait above the arena,
       -- held in the air behind the black screen (and unable to die), until it is there.
@@ -3290,7 +3262,7 @@ local function tickTrip()
   elseif tr.phase == 'return-fade' then
     if t - tr.t > 0.5 then
       local o = tr.origin
-      if cur and o.lvl and cur ~= o.lvl then
+      if cur and o.lvl and (cur ~= o.lvl or o.crossed) then
         restoreTriggers()
         holdPlayer(true)    -- the arena floor may be in a layer that is about to be switched off
         local _, previousSky = Arena.restoreLayers()
@@ -3302,9 +3274,13 @@ local function tickTrip()
         saveVeto(false)
         tr.phase, tr.t = 'return-loading', t
         local ok, e = pcall(function()
-          Find.first('PBZSaveLoadSubsystem'):TeleportTo(FName(o.lvl), xform(o.x, o.y, o.z, o.yaw), FName(o.bell))
+          return Find.first('PBZSaveLoadSubsystem'):TeleportTo(FName(o.lvl), xform(o.x, o.y, o.z, o.yaw), FName(o.bell))
         end)
-        if not ok then log('return failed: ' .. tostring(e)); endTrip(nil); fade(false); return end
+        if not ok or e == false then
+          log('return failed: ' .. tostring(e))
+          holdPlayer(false)
+          endTrip(nil); fade(false); return
+        end
         return
       else
         spawnStreamer(o.x, o.y, o.z)
@@ -3325,23 +3301,30 @@ local function tickTrip()
   elseif tr.phase == 'return-settle' then
     if settled(tr.settle, t, true) then
       local st = tr.settle
-      tr.homeEntered = nil
-      if tr.homeNext then
-        tr.homeNext = nil
-        nextRushBoss()
-        return
-      end
+      S.bellReturn.clear(tr.origin)
       fade(false, 0.8); endTrip(nil)
       S.landing = { x = st.x, y = st.y, z = bellFloor(st.x, st.y, st.z) or st.z, yaw = st.yaw, untilT = t + 8,
         bell = tr.origin and tr.origin.bell, lvl = tr.origin and tr.origin.lvl, days0 = tr.days0 }
     end
 
   elseif tr.phase == 'return-loading' then
-    if p and cur == tr.origin.lvl and t - tr.t > 2 then
+    local there = p and cur == tr.origin.lvl and t - tr.t > 2
+    if there and tr.origin.returnPath then
+      local l = p:K2_GetActorLocation()
+      there = (l.X-tr.origin.x)^2 + (l.Y-tr.origin.y)^2 < 1500^2
+    end
+    if there then
+      holdPlayer(false)
       local o = tr.origin
+      S.bellReturn.clear(tr.origin)
       fade(false, 0.8); endTrip(nil)
       if o.x then S.landing = { x = o.x, y = o.y, z = bellFloor(o.x, o.y, o.z) or o.z, yaw = o.yaw, untilT = t + 10, days0 = tr.days0 } end
-    elseif t - tr.t > 120 then endTrip(nil) end
+    elseif p and cur == tr.origin.lvl and t - tr.t > 6 then
+      -- The native transfer reached the right map but left the pawn at
+      -- another bell. Finish using the regular same-map landing checks.
+      spawnStreamer(tr.origin.x, tr.origin.y, tr.origin.z)
+      tr.phase, tr.t = 'return-streaming', t
+    elseif t - tr.t > 120 then holdPlayer(false); endTrip(nil); fade(false) end
   end
   if not S.trip then return end
 
@@ -3613,7 +3596,8 @@ local function tickDormant(f, boss, p)
     if not f.openingFilled then return end
   end
   if tr and tr.phase ~= 'fight' then return end -- never before the fight (you may arrive close to it)
-  local engage = tr and ((tr.idx or 1) > 1 or tr.introPlayed)
+  local engage = tr and ((tr.idx or 1) > 1 or tr.introPlayed
+    or f.row == S.entourage.xue or f.row == S.entourage.jade)
   if not engage and p then
     local ok, close = pcall(function()
       local a, b = p:K2_GetActorLocation(), boss:K2_GetActorLocation()
@@ -3689,8 +3673,6 @@ function S.outroFor(tr, row)
   if C.PlayCutscenes == false then return nil end
   local num = (tr.startRow and tr.startRow ~= row and CHAIN_OUTROS[tr.startRow]) or OUTROS[row]
   if S.rush or tr.arenaRow or not num then return nil end
-  local a = arenaOf(tr, row)
-  if a and a.hometown then return nil end
   local resolve = row == 'BP_Monster_MengHua' and Cut.mengHuaEnding or Cut.byNumber
   local ok, info = pcall(resolve, num)
   return ok and info or nil
@@ -3713,7 +3695,7 @@ local function startCutscene(tr, f, boss, p)
   end)
   pcall(function() local a = f.arena or tr.arena; Cut.setOrigin(info, a, groundZ(a.x, a.y, a.z)) end)
   local trackExit = C.MatchCutscenePosition ~= false and tr.phase == 'fight' and not info.ending
-    and not tr.pendingVictory and not tr.arenaRow and not tr.arena.hometown
+    and not tr.pendingVictory and not tr.arenaRow
   local ok, h = pcall(Cut.play, info, boss, p, trackExit)
   if ok and h then
     tr.cut = h
@@ -3907,6 +3889,10 @@ function S.tickGuardians(tr, f, p, boss, t, down)
   end
 end
 
+function S.sizeXueBody(boss, value)
+  if S.writeStat(boss, 'Health_Max', value) then setHealth(boss, value) end
+end
+
 local function tickFight()
   local f = S.fight; if not f then return end
   local tr = S.trip
@@ -3958,6 +3944,9 @@ local function tickFight()
         else
           pcall(scaleBoss, b)
         end
+        if f.row == S.entourage.xue and f.targets and f.targets.hp then
+          S.entourage.begin(f, b, healthOf, S.sizeXueBody)
+        end
         pcall(allowExecution, b)
         handleLoot(b, f, f)
         -- facing your arrival spot: some spawners face away from where you stand (you arrived
@@ -4007,6 +3996,9 @@ local function tickFight()
       return
     end
   end
+  if boss and f.scaleAt and t >= f.scaleAt and not f.body and not (tr and tr.cut) then
+    scaleBoss(boss, f)
+  end
   if boss and f.dormant then pcall(tickDormant, f, boss, p) end
   if boss and not f.dormant and f.wokeAt and t - f.wokeAt < 12 and t - (f.wakeCheckAt or 0) > 0.5 and not (tr and tr.cut) then
     f.wakeCheckAt = t
@@ -4043,6 +4035,22 @@ local function tickFight()
     end
   end
   if boss and tr and tr.phase == 'fight' and not tr.cut and not tr.pendingIntro and not S.crew and C.CrewSpawn and C.CrewSpawn[f.row] then pcall(crewSpawn, true, f) end
+  if tr and boss and (f.row == S.entourage.jade or f.row == S.entourage.xue) and tr.phase == 'fight'
+    and not tr.cut and not tr.pendingIntro and not f.diedEvent and not f.deadAt and not tr.playerDead
+    and (f.row == S.entourage.jade or not f.dormant) then
+    S.crew = S.crew or {}
+    local ok, err = pcall(S.entourage.update, f, boss, ASL, t, S.crew, function(row, i, count)
+      return makeSpawner(row, false, nil, S.entourage.spot(f.arena, i, count, groundZ))
+    end, function(actor, member)
+      S.ours[member.bossAddr] = member.row
+      protectBoss(actor)
+      local loot = lootComponent(actor)
+      if loot then pcall(function() loot:K2_DestroyComponent(actor) end) end
+      pcall(scaleBoss, actor, member)
+      pcall(releaseIntroWait, member, actor, aiComponent(member, actor))
+    end, S.removeHelper, healthOf, deathState, log)
+    if not ok and not f.crewWarning then f.crewWarning = true; log('encounter helpers: ' .. tostring(err)) end
+  end
   -- the phase's partner boss: spawned after the cutscene, protected and scaled like the boss,
   -- woken with it
   if boss and f.mateRows and not f.mates and not (tr and (tr.cut or tr.phaseLayerAt)) then
@@ -4059,9 +4067,13 @@ local function tickFight()
       local mb = m.bossAddr and live(m.cls, m.bossAddr)
       if mb then
         S.ours[m.bossAddr] = m.row
-        protectBoss(mb); pcall(scaleBoss, mb); pcall(allowExecution, mb); handleLoot(mb, f, m)
+        protectBoss(mb); pcall(scaleBoss, mb, m); pcall(allowExecution, mb); handleLoot(mb, f, m)
         if m.row == S.encounters.redRow then pcall(S.encounters.redEntrance, K, playerASC(mb)) end
       end
+    end
+    if m.bossAddr and m.scaleAt and t >= m.scaleAt and not m.down and not m.diedEvent then
+      local mb = live(m.cls, m.bossAddr)
+      if mb then scaleBoss(mb, m) end
     end
     if m.bossAddr and m.dormant and not f.dormant and not (tr and tr.cut) then
       local mb = live(m.cls, m.bossAddr)
@@ -4087,7 +4099,7 @@ local function tickFight()
         local tags = ownedTags(mb)
         if tags['CharacterState.Dead'] then m.down = true
         elseif next(tags) then m.hadTags = true
-        elseif m.hadTags then m.down = true end
+        elseif S.encounters.clearedOnDeath(m, mb, healthOf) then m.down = true end
       else
         m.down = true
       end
@@ -4097,7 +4109,8 @@ local function tickFight()
   -- down: the game's own death event, its Dead tag, its ability state wiped by death, or gone
   local why
   -- Keep the confirmed transition even if the Dead tag clears during the 0.3 s handoff.
-  if f.row == 'BP_Monster_LeiDang' and f.deadAt then why = 'phase complete'
+  if f.row == S.entourage.xue and f.deadAt then why = 'shared health depleted'
+  elseif f.row == 'BP_Monster_LeiDang' and f.deadAt then why = 'phase complete'
   elseif not boss then why = 'gone'
   elseif f.diedEvent then why = 'death event'
   else
@@ -4106,7 +4119,7 @@ local function tickFight()
     elseif f.row == 'BP_Monster_LeiDang' and tr and S.leiDangDodged(f, tr, boss, p, tags, t) then
       why = 'red-eye attack dodged'
     elseif next(tags) then f.hadTags = true
-    elseif f.hadTags then why = 'state cleared' end
+    elseif S.encounters.clearedOnDeath(f, boss, healthOf) then why = 'state cleared' end
   end
   -- Some story fights end in a scene at a tiny positive HP floor (Jin: 0.01).
   -- Without the scene, the replay has to finish those bosses after a timeout.
@@ -4162,11 +4175,37 @@ local function tickFight()
       log('Yu Cong allies: ' .. tostring(err))
     end
   end
+  if f.row == S.entourage.xue and tr and tr.phase == 'fight' and not tr.cut and not tr.pendingIntro
+    and not tr.playerDead and not f.deadAt then
+    if not f.body and boss and not why and f.targets and f.targets.hp then
+      S.entourage.begin(f, boss, healthOf, S.sizeXueBody)
+    end
+    if why and not f.body then
+      log('Xue lost before shared health initialized, returning without a win')
+      returnToBell()
+      return
+    end
+    local fraction = S.entourage.damage(f, boss and healthOf(boss), why)
+    if fraction == 0 and not why then
+      why = 'shared health depleted'
+      f.diedEvent = true
+      S.entourage.stop(f, ASL, boss)
+      if boss then Arena.removeActor(boss, true) end
+    elseif why and fraction and fraction > 0 then
+      despawnFight()
+      local ok, nextBody = pcall(makeSpawner, f.row, true)
+      if not ok then log('Xue respawn failed: ' .. tostring(nextBody)); returnToBell(); return end
+      nextBody.pool, nextBody.replacement = f.pool, true
+      S.fight = nextBody
+      log(string.format('Xue respawn: %.1f%% remaining', fraction*100))
+      return
+    end
+  end
   if not why then return end
 
   -- A boss that goes down during its intro cutscene or right after it, before the fight really
   -- started (some intros drop the boss out of its arena), is respawned without the intro.
-  if tr and (tr.idx or 1) == 1 and tr.introPlayed and not tr.introRetried and (not tr.clock or tr.clock.acc < 2)
+  if tr and not f.replacement and (tr.idx or 1) == 1 and tr.introPlayed and not tr.introRetried and (not tr.clock or tr.clock.acc < 2)
     and (f.row ~= 'BP_Monster_LeiDang' or tr.cut or tr.postCut) then
     tr.introRetried = true
     log(string.format('%s went down during its intro (%s): respawned without it', f.row, why))
@@ -4208,6 +4247,8 @@ local function tickFight()
       log(string.format('%s down, %s fights on', f.cls, next1.cls))
       local sp0 = live('BP_AISpawner_C', f.spawnerAddr); if sp0 then pcall(function() sp0:K2_DestroyActor() end) end
       f.cls, f.bossAddr, f.spawnerAddr, f.aiAddr = next1.cls, next1.bossAddr, next1.spawnerAddr, nil
+      f.base, f.targets, f.scaleAt, f.story = next1.base, next1.targets, next1.scaleAt, false
+      f.gauges, f.scaled = next1.gauges, next1.scaled
       if next1.row == S.encounters.redRow then
         -- If the Chief fell during her entrance, keep releasing Red's intro wait.
         f.wokeAt, f.wakeCheckAt, f.aiTries = next1.wokeAt, nil, nil
@@ -4371,9 +4412,15 @@ Bell.challengeItems = function()
   items[#items + 1] = { text = L().random, fn = function(bm) UI.hidePreview(); startRandom(bm) end }
   local r = Bell.rushItem(nil)
   if r then items[#items + 1] = r end
-  local erec = Records.get(Records.key('endless', diffKey()))
-  items[#items + 1] = { text = L().endless .. ((erec and erec.best) and string.format(L().endlessItemBest, math.floor(erec.best)) or ''),
-    fn = function(bm) UI.hidePreview(); startEndless(bm) end }
+  items[#items + 1] = { text = L().endless, fn = function()
+    UI.hidePreview()
+    local function choice(label, refill)
+      local rec = Records.get(Records.key('endless', diffKey() .. (refill and '+refill' or '')))
+      if rec and rec.best then label = label .. string.format(L().endlessItemBest, math.floor(rec.best)) end
+      return { text = label, fn = function(bm) startEndless(bm, refill) end }
+    end
+    Bell.showPaged({choice(L().keepMeds, false), choice(L().refillMeds, true)}, Bell.showChallenges)
+  end }
   items[#items + 1] = { text = L().recs, fn = function() Bell.showRecords(1) end }
   return items
 end
@@ -4654,9 +4701,31 @@ end
 -- Nothing runs while a map loads, and for a moment after: the old world's objects are being torn
 -- down then, and looking them up (FindAllOf / calls on them) is where UE4SS can crash.
 S.mapBusy, S.mapReadyAt = false, 0
+S.checkReturn = MOD_DIR and now() + 2
 pcall(function() RegisterLoadMapPreHook(function() S.mapBusy = now() end) end)
 
+-- The gauge belongs to the encounter, including gaps between replacement
+-- bodies. Keep it independent of the optional timer and pawn death handling.
+local function tickXueBar()
+  local tr, f = S.trip, S.fight
+  if not (tr and f and f.row == S.entourage.xue and tr.phase == 'fight'
+      and not tr.pendingIntro and not tr.cut and not tr.playerDead) then
+    if S.xueBar then UI.xueBar(nil); S.xueBar = nil end
+    return
+  end
+  local p, pc = player()
+  if not p or not pc then return end
+  local ok, mode = pcall(S.entourage.display, f, p, pc, UI, bossName(f.row), now())
+  if not ok then
+    if not f.barWarning then log('Xue boss bar: ' .. tostring(mode)); f.barWarning = true end
+    return
+  end
+  if S.xueBar ~= mode then log('Xue boss bar: ' .. mode) end
+  S.xueBar = mode
+end
+
 local TICKS = { { 'bell', Bell.tick }, { 'trip', tickTrip }, { 'fight', tickFight }, { 'defeat', tickDefeat },
+  { 'Xue boss bar', tickXueBar },
   { 'Mo Yuan', function() S.moyuan.tick(S.trip, S.fight, player, lang, now(), log) end },
   { 'codexLinger', tickCodexLinger }, { 'codexHidden', tickCodexHidden }, { 'ui', UI.tick }, { 'landing', tickLanding },
   { 'repair', function() if S.repairTick then S.repairTick() end end } }
@@ -4794,10 +4863,76 @@ onKey('AbandonKey', 'F7', function()
     return
   end
   if tr and (IN_ARENA[tr.phase] or tr.mountainShot or tr.phase == 'mountain-fade'
-    or ((tr.mountainMove or tr.homeLevel) and tr.phase == 'streaming')) then returnToBell() end
+    or (tr.mountainMove and tr.phase == 'streaming')) then returnToBell() end
 end)
 
 onKey('RestartKey', 'F8', function() restartFight() end)
+
+do
+  S.altLeft, S.altRight = {KeyName=FName('LeftAlt')}, {KeyName=FName('RightAlt')}
+  local read = S.rescue.reader()
+  local function recover()
+    if S.mapBusy or now() < S.mapReadyAt then read(nil); return end
+    local pc = controller()
+    local action = read(pc)
+    if not action or S.defeat or gamePaused(pc) then return end
+    local p, tr = player(), S.trip
+    if not p or not playerAlive(p) or (tr and (tr.playerDead or tr.phase == 'loading'
+      or tr.phase:find('^return%-'))) then return end
+    libs()
+    if action == 'restore' then
+      if tr and tr.cut then return end
+      local restored = S.rescue.restore(p, Find.first('EventPipelineManager'), function(path)
+        local c = StaticFindObject(path)
+        if valid(c) then return c end
+        return K:LoadClassAsset_Blocking(K:Conv_SoftClassPathToSoftClassRef(K:MakeSoftClassPath(path)))
+      end)
+      if restored and tr then
+        tr.pawnAddr, tr.lastHP, tr.revives = restored:GetAddress(), nil, nil
+        tr.floorGrace = now() + 1
+        if S.lockOn then S.lockOn = setHealthLock(restored, true) end
+      end
+      return
+    end
+    local dest = S.rescue.destination(Find.first('BellManager'), tr and tr.origin, bellTarget)
+    if not dest then return end
+    if S.landing then
+      if S.landing.lock then setHealthLock(p, false) end
+      if S.landing.held then holdPlayer(false) end
+      S.landing = nil
+    end
+    if tr then
+      for _, name in ipairs({'travelDialog','victory','lost'}) do
+        if tr[name] then pcall(Dialog.close, tr[name]); tr[name] = nil end
+      end
+      tr.origin, tr.nextRow, tr.pendingIntro, tr.postCut = dest, nil, nil, nil
+      returnToBell(true)
+    end
+    if dest.lvl ~= levelName() or dest.crossed then
+      if not tr then goBackTo(dest); S.trip.t = now() - 1 end
+      return
+    end
+    -- Place immediately even during combat. Let the regular collision
+    -- guard release the pawn when the destination has streamed in.
+    if teleportPlayer(dest.x, dest.y, dest.z + 95, dest.yaw) == false then
+      if not tr then goBackTo(dest) end
+      return
+    end
+    holdPlayer(true)
+    if tr then
+      endTrip(nil)
+      S.bellReturn.clear(dest)
+      fade(false, 0.1)
+    end
+    S.landing = {x=dest.x, y=dest.y, z=dest.z, yaw=dest.yaw, bell=dest.bell, lvl=dest.lvl,
+      at=now(), untilT=now()+25, held=true, days0=tr and tr.days0, init=not tr}
+  end
+  LoopInGameThreadWithDelay(30, function()
+    local ok, err = pcall(recover)
+    if not ok and not S.rescueWarning then S.rescueWarning = true; log('recovery unavailable: ' .. tostring(err)) end
+    return false
+  end)
+end
 
 -- Tester mode: no damage taken in replays (the game's own GE_IgnoreAllDamage), bosses with
 -- TesterBossHealth of their health, no records written.
@@ -4856,15 +4991,20 @@ RegisterLoadMapPostHook(function()
   S.codexLinger = nil -- new world, its codex comes from the save
   S.codexHideUntil = now() + 60
   UI.reset()
+  S.xueBar = nil
+  S.returnDeadline = nil
+  S.checkReturn = MOD_DIR and now() + 2
   local tr = S.trip
   if tr then tr.hiddenHorses = nil end -- the old world's actors are gone
   if tr then tr.soulrend = nil end
   if tr and (tr.phase == 'loading' or tr.phase == 'return-loading') then
+    S.checkReturn = nil
     tr.t = now() -- allow the new controller and pawn to initialize after a slow load
   elseif tr then
     -- left the game world mid-replay (quit to menu, reload): never leave saves locked
     S.trip, S.rush = nil, nil
     local pl = player(); if pl and S.lockOn then setHealthLock(pl, false) end
+    S.daily = nil
     S.lockOn = false
     if not S.defeat then saveVeto(false) end
   end

@@ -140,6 +140,16 @@ function M.onSummon(tr, f, ai)
   end
 end
 
+-- A failed ability-system read looks like an empty tag list. For Seven-Stars
+-- phase two, confirm this fallback with HP before retiring either combatant.
+-- The phase row stays SWORD when Red takes over as the last boss.
+function M.clearedOnDeath(entry, actor, healthOf)
+  if not entry.hadTags then return false end
+  if entry.row ~= SWORD and entry.row ~= M.redRow then return true end
+  local h = healthOf(actor)
+  return h and h.health <= 0
+end
+
 function M.redSpawn(k, arena)
   -- JianZhenNvJianKe, relative to Jianou_Seq077 so it also works in a chosen arena.
   local path = EMEI .. M.redRow .. '.' .. M.redRow .. '_C'

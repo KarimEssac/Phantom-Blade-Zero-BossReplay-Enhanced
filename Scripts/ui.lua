@@ -291,7 +291,96 @@ function M.timer(pc, text)
   pcall(function() w:SetVisibility(3) end)
 end
 
+-- Xue's shared gauge must outlive each individual pawn. Use the same
+-- viewport and font as the fight timer, with a separate lifetime below it.
+local xue
+local function makeXueBar(pc, name, basic)
+  local w = cls('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(pc, cls('/Script/UMG.UserWidget'), pc)
+  local tree = w.WidgetTree
+  if not valid(tree) then
+    tree = StaticConstructObject(cls('/Script/UMG.WidgetTree'), w, FName('WidgetTree'), 0, 0, false, false, nil)
+    w.WidgetTree = tree
+  end
+  local function widget(kind)
+    return StaticConstructObject(cls('/Script/UMG.' .. kind), tree, FName('None'), 0, 0, false, false, nil)
+  end
+  local canvas = widget('CanvasPanel')
+  tree.RootWidget = canvas
+  local function place(child, x, y, width, height)
+    local slot = canvas:AddChildToCanvas(child)
+    slot:SetAnchors({Minimum={X=0.5,Y=0},Maximum={X=0.5,Y=0}})
+    slot:SetOffsets({Left=x,Top=y,Right=width,Bottom=height})
+    return slot
+  end
+  if not basic then
+    local bp = cls('/Game/PBZContent/UI/Hud/WB_BossHPBar.WB_BossHPBar_C')
+    local bar = cls('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(pc, bp, pc)
+    -- The sequence API accepts an explicit name and both percentages
+    -- without binding the widget to the lifetime of a single character.
+    place(bar,-400,78,800,99)
+    bar:SetVisibility(3)
+    w:SetVisibility(3)
+    w:AddToViewport(830)
+    return {w=w,bar=bar}
+  end
+  local function strip(x,y,width,height,color)
+    local image = widget('Image')
+    image:SetColorAndOpacity(color)
+    return place(image,x,y,width,height)
+  end
+  local dark = {R=0.018,G=0.01,B=0.009,A=0.92}
+  local edge = {R=0.53,G=0.37,B=0.19,A=0.95}
+  local label = makeText(tree,21)
+  label:SetText(FText(name))
+  pcall(function()
+    label:SetColorAndOpacity({SpecifiedColor={R=1,G=0.93,B=0.79,A=1},ColorUseRule=0})
+    label:SetShadowOffset({X=1,Y=2})
+    label:SetShadowColorAndOpacity({R=0,G=0,B=0,A=1})
+  end)
+  local slot = place(label,0,80,0,0)
+  slot:SetAlignment({X=0.5,Y=0})
+  slot:SetAutoSize(true)
+  strip(-342,115,684,16,edge)
+  strip(-341,116,682,14,dark)
+  local hp = strip(-340,117,680,12,{R=0.58,G=0.037,B=0.025,A=1})
+  strip(-341,134,682,7,dark)
+  local posture = strip(-340,135,680,5,{R=0.98,G=0.65,B=0.23,A=1})
+  w:SetVisibility(3)
+  w:AddToViewport(830)
+  return {w=w,hp=hp,posture=posture}
+end
+
+function M.xueBar(pc, name, fraction, posture)
+  if not pc then
+    local old = xue
+    xue = nil
+    if old and valid(old.w) then old.w:RemoveFromParent() end
+    return
+  end
+  if not xue or not valid(xue.w) or not xue.w:IsInViewport() then
+    local ok, view = pcall(makeXueBar, pc, name)
+    xue = ok and view or makeXueBar(pc, name, true)
+  end
+  if xue.bar then
+    local ok = pcall(function()
+      if not xue.named then
+        xue.bar:ForSeq_SetNameText(FText(name))
+        xue.named = true
+      end
+      xue.bar:ForSeq_UpdateHealth(fraction)
+      xue.bar:ForSeq_UpdateShachi(posture)
+      assert(xue.bar:IsVisible() and xue.bar.hpbar:IsVisible())
+    end)
+    if ok then return end
+    xue.w:RemoveFromParent()
+    xue = makeXueBar(pc, name, true)
+  end
+  xue.hp:SetOffsets({Left=-340,Top=117,Right=680*fraction,Bottom=12})
+  xue.posture:SetOffsets({Left=-340,Top=135,Right=680*posture,Bottom=5})
+end
+
 function M.reset()
+  xue = nil
   lessonAddr, lessonLines = nil, nil
   tm.w, tm.tb, tm.text = nil, nil, nil
   st.addr, st.textAddr, st.hideAt = nil, nil, nil

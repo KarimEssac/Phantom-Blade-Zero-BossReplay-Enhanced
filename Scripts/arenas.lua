@@ -1,9 +1,6 @@
 -- Generated from the game's own cooked map data: real boss spawner positions per arena.
 -- row = codex row name, lvl = level (world) name, x/y/z/yaw = boss spawn transform.
 local arenas = {
-  BP_Monster_ZuoShang_Young_Tutorial = { lvl='PBZ_WP_ZhuLinGuWu', id='ZuoShangyoung_Seq003', x=-103701.9, y=238706.4, z=-14540.4, yaw=175.00, cell='DG5VIZF0XR8JCQNKNDVXZCN70' },
-  BP_Monster_ZuoShang = { lvl='PBZ_WP_ZhuLinGuWu', id='ZuoShang_Seq004-2', x=-331331.1, y=249971.3, z=-13048.2, yaw=175.00, cell='DG5VIZF0XR8JCQNKNDVXZCN70' },
-  BP_Monster_HookMan_HorseCartCombat = { lvl='PBZ_WP_ZhuLinGuWu', id='HookMan_seq006', x=464185.6, y=550691.3, z=9610.3, yaw=-135.00 },
   BP_Monster_MobMan_Elite_Sword = { lvl='PBZ_Xigu_WP', id='XIGU_1_4_A_EliteSword', x=-20579.6, y=291844.0, z=-26503.8, yaw=-127.62, cell='82OBM6ICJZS18QDOP03KXFZHY' },
   BP_Monster_PengMeng_Axe = { lvl='PBZ_Xigu_WP', id='PengMeng_Seq014', x=-52188.5, y=258599.8, z=-24613.5, yaw=37.00, cell='82OBM6ICJZS18QDOP03KXFZHY' },
   BP_Monster_YuCong_FirstTime = { lvl='PBZ_Xigu_WP', id='YuCong_Seqs027', x=2718.9, y=286374.4, z=1999317.6, yaw=67.18, cell='205I5TU4N4V6Q5ZKXD7E6662B' },

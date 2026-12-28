@@ -91,7 +91,6 @@ return {
     BP_Monster_HuaShan_JianOu = true, -- Sword of Despair is phase two of Seven-Stars Formation
     BP_Monster_Yuu = true,
     BP_Monster_TieGui = true,
-    BP_Monster_HookMan_HorseCartCombat = true,
     BP_Monster_YuCong = true,
     BP_Monster_YuCong_Bing = true,
     BP_Monster_YuCong_HunDun = true,
@@ -108,6 +107,7 @@ return {
   FogGates            = true,
   -- Monsters that are part of a boss's fight and are never cleared from its arena (class name patterns).
   Crew = {
+    BP_Monster_XiaoXue = { '^BP_Monster_FemaleThug_.+_ForXiaoXue_C$' },
     -- His horse exists before the rider attaches and during the shield transition.
     BP_Monster_JingYe = { '^BP_Monster_Horse_JingYe_C$' },
     -- Leng Tu's allies enter far from him and fight the puppets across the stage.

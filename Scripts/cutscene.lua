@@ -356,6 +356,66 @@ local function sequenceActor(out, player, pawn)
   end
 end
 
+-- A finishing blow or interactive shot can hand the finale a slowed clock.
+-- Only consider slowdowns already present at that handoff. Later time changes
+-- belong to the cinematic, and the replay must never change world time.
+local function worldSpeed(h)
+  local gs = StaticFindObject('/Script/Engine.Default__GameplayStatics')
+  local pawn = live(nil, h.pawn)
+  if valid(gs) and pawn then return gs:GetGlobalTimeDilation(pawn) end
+end
+
+local function sampleFinaleSpeed(h, p)
+  h.speedSample = nil
+  local rate, scale = p:GetPlayRate(), worldSpeed(h) or 1
+  local left = remainingTime(h, p)
+  if not h.qteDoneAt then
+    print(string.format('[BossReplay] Soulrend finale: %.1fs remaining at start (world %.3f, player %.3f)\n',
+      left, scale, rate))
+  end
+  if rate > 0 and rate <= 1 and scale > 0 and scale <= 1 then
+    h.speedSample = { rate = rate, scale = scale, at = os.clock(), left = left }
+  end
+end
+
+local function checkFinaleSpeed(h)
+  local p = live('LevelSequencePlayer', h.player)
+  if not p then return end
+  local boost = h.speedBoost
+  if boost then
+    -- Give up ownership if the game has set a new rate itself.
+    if math.abs(p:GetPlayRate() - boost.rate) > 0.001 then
+      h.speedBoost = nil
+    elseif math.abs((worldSpeed(h) or 1) - boost.scale) > 0.001 then
+      p:SetPlayRate(1)
+      h.speedBoost = nil
+    end
+  end
+  local s = h.speedSample
+  if not s then return end
+  if h.qte or not p:IsPlaying() then h.speedSample = nil; return end
+  local elapsed = os.clock() - s.at
+  if elapsed < 0.75 then return end
+  h.speedSample = nil
+  -- Ignore brief hit stops, jumps, and players already running in real time.
+  local actual = (s.left - remainingTime(h, p)) / elapsed
+  if math.abs(p:GetPlayRate() - s.rate) > 0.001
+    or math.abs((worldSpeed(h) or 1) - s.scale) > 0.001 then return end
+  if actual <= 0 or actual >= 0.99 then return end
+  if math.abs(actual - s.rate * s.scale) > 0.08 then
+    print(string.format('[BossReplay] Soulrend finale: measured %.2fx (world %.2f, player %.2f), unchanged\n',
+      actual, s.scale, s.rate))
+    return
+  end
+  -- Never turn a near-freeze into a huge jump when the game clock recovers.
+  if s.rate * s.scale >= 0.99 or s.scale < 0.25 then return end
+  local rate = 1 / s.scale
+  p:SetPlayRate(rate)
+  if rate > 1 then h.speedBoost = { rate = rate, scale = s.scale } end
+  print(string.format('[BossReplay] Soulrend finale: corrected %.2fx playback (world %.2f, player %.2f)\n',
+    actual, s.scale, s.rate))
+end
+
 function M.play(info, boss, pawn, trackExit)
   if current then return nil end
   local seq = loadAsset(info.path); if not seq then return nil end
@@ -458,6 +518,8 @@ function M.play(info, boss, pawn, trackExit)
     error(err)
   end
   if info.finale then
+    local sampled, sampleErr = pcall(sampleFinaleSpeed, h, player)
+    if not sampled then print('[BossReplay] Soulrend finale clock unavailable: ' .. tostring(sampleErr) .. '\n') end
     local inputOk, inputErr = pcall(M.startFinaleInput, h, seq)
     if not inputOk then
       h.finalePrompts = nil
@@ -692,6 +754,7 @@ local function finaleInputTick(h)
       h.finaleIndex = h.finaleIndex + 1
       if M.UI then pcall(M.UI.hide) end
       if p:IsPaused() then p:Play() end
+      pcall(sampleFinaleSpeed, h, p)
       return false
     end
   end
@@ -780,6 +843,7 @@ local function qteDone(h, mgr)
   h.completedQte = h.qte.addr
   h.qteDoneAt = os.clock()
   h.qte = nil
+  if ok and h.finale then pcall(sampleFinaleSpeed, h, live('LevelSequencePlayer', h.player)) end
   if not ok then
     if h.skipping then h.skipPending = true else h.skipRequested = true end
   end
@@ -865,6 +929,7 @@ function M.tick(h)
     return
   end
   if h.skipping then captureExit(h); pcall(tickQTE, h); return end
+  if h.speedSample or h.speedBoost then pcall(checkFinaleSpeed, h) end
   if h.summit then
     local ok, err = pcall(function() Summit.tick(h, localController(), os.clock()) end)
     if not ok and not h.summit.warned then

@@ -6,14 +6,26 @@ Xxorisuuu granted permission to modify Boss Replay, use AI-assisted development,
 
 [Download the latest GitHub release](https://github.com/KarimEssac/Phantom-Blade-Zero-BossReplay-Enhanced/releases/latest) · [View Boss Replay Enhanced on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/2050) · [Download on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/2050?tab=files)
 
+## Development version v4.3.7
+
+Follow the [v4.3.7 patch notes](CHANGELOG.md#v437-unreleased) for changes since the [v4.3.6 release on Nexus Mods](https://www.nexusmods.com/phantombladezero/mods/2050?tab=files).
+
 ## Changes in v4.3.6
 
-Development version for the next update.
+- **Zuo Shang’s ending.** The replay checks for lingering slow motion after phase two and after each button prompt. If the ending is still playing too slowly, it adjusts the cutscene’s playback rate without changing game speed.
+- **Seven-Stars Formation.** In phase two, missing combat tags alone can no longer count the Chief Disciple or Red as defeated. Across replays, a temporary effect that raises the player's minimum HP above 1 no longer triggers a defeat while the player still has health.
+- **Lion Dance Grandmaster.** During the Final Dance, arena cleanup now leaves the disciples in the fight even when they move far from the Grandmaster. This keeps the last disciple available for execution.
+- **Boss Rush difficulty.** The selected difficulty carries through retries and subsequent bosses. If a boss’s stats load late or reset after an F8 restart, the mod checks and reapplies the intended values while preserving damage already taken.
+- **Interrupted replays.** If you close the game or quit to the title screen during a replay, load the same save with the mod enabled. Once the character loads, the mod checks the saved location and returns you to the bell where you started. Keep the mod’s local `pending-return-*.txt` files when upgrading. They are removed after a successful return.
+- **Corpse-Eating Xue.** Xue calls in reinforcements. If the game doesn’t show her boss bar, the replay displays her name, shared health, and posture at the top of the screen. The bar stays visible across replacement bodies. Damage to the marked summon also counts toward the shared health pool. The replay estimates each full body at 10% of the pool.
+- **Jade-Face.** Gold Mask and Iron Mask join the fight. They stay down when defeated, and beating Jade-Face ends the fight.
+- **Endless Rush.** Choose **Keep remaining medicines** or **Refill medicines after each boss** before each run. Each choice has its own best score. Phase changes do not refill medicines.
+- **Boss list.** Both Prologue duels and their regional menu are removed. The final Zuo Shang fight remains available.
 
 ## Changes in v4.3.5
 
 - **Gold-Masked One lessons.** The Crimson Forest and Meigu Lake opponents have swapped places in the menu and both rushes. The second lesson covers switching weapons to recover Sha-Chi. The third covers keeping pressure on Mo Yuan. Each masked duel shows its hint in the upper right during combat. The full Mirage Estate duel has no hint. Starting with the second fight, the replay restores Mo Yuan’s sword separately from his flash effects.
-- **Boss rush medicines.** When starting a regional rush or All Bosses, choose **Keep remaining medicines** for the original rules or **Refill medicines after each boss** to restore both equipped slots after a victory. The choice lasts for one run. Each option has its own best time. Phase transitions and Endless Rush are unchanged.
+- **Boss rush medicines.** When starting a regional rush or All Bosses, choose **Keep remaining medicines** for the original rules or **Refill medicines after each boss** to restore both equipped slots after a victory. The choice lasts for one run. Each option has its own best time. Phase changes do not refill medicines.
 - **Mo Yuan, The Bastion of Mo.** One bell menu lists all five encounters in order. The four Gold-Masked One fights come from Weeping Creek Valley, Crimson Forest, Meigu Lake, and Meigu Lake Ice Land. Mirage Estate is the full duel. Each uses its own combat class and keeps a separate record. Choose the rush inside Mo Yuan’s menu to play the unlocked fights together. **All Bosses** places them in their story chapters, with Blizzard Blademaster between the two lake encounters.
 - **Leng Tu’s allies.** The Chief Disciple, Red, and Lion Dancer leave when their puppet wave ends. The other three allies keep their usual exits.
 - **Mount Soulrend scenery.** In their original arena, Leng Tu and Meng Hua use the good-ending blossom and the seven bodies appear without red threads. The Lady of the Veil floats above Leng Tu’s fight. The blossom stays through Meng Hua’s rising scene and gives way to the cinematic’s own fade after Zuo Shang strikes. The replay restores the previous scenery when you leave the summit.
@@ -22,7 +34,6 @@ Development version for the next update.
 - **Result screens.** Both victory and defeat dialogs wait three seconds before accepting input. The fight timer stops immediately.
 - **Jing Ye, the Outlaw.** The replay fills his health before combat. Once Jing Ye mounts his horse, the mod hides any spare horse and disables its collision for the fight.
 - **Yu Cong, No. 34 Twisted Puppet.** Choose **Respawn allies in phase 3** to have Jade Dancer and Iron Fiend help against the three puppets. You still need Blazing Edge to enter that phase. The allies leave when the first puppet falls. The Mirrorwood regional rush enables this option automatically.
-- **Prologue Zuo Shang.** All Bosses skips both prologue duels. You can still play them individually or in the Prologue rush. Both versions use their own hometown fight locations in a temporary copy of the prologue map. The replay keeps saves suspended while the copy is active and returns you to the bell before unloading it. The prologue story scenes stay off. Choosing another arena still overrides the default.
 - **Acolyte Hansui.** If Hansui leaves the arena or stays outside the ice fighting area firing from range, the replay brings him back inside. He keeps his remaining health. His appearance in the Puppet Scavenger fight is unchanged.
 - **The Puppet Scavenger.** Individual replays and boss rushes now check for a clear path around the boss’s body and search more starting positions on the flooded arena floor. If no safe starting position is available, the message now identifies the placement problem.
 - **All bosses.** A map change between chapters can now finish immediately without clearing the run. The boss list, total time, hits and starting bell carry over. If the next arena fails to load or the opening boss fails to spawn, the rush retries once, then offers a choice to retry that boss or return to the bell.

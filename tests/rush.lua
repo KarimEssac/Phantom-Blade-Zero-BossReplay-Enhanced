@@ -15,6 +15,7 @@ end
 local time, level = 10, 'PBZ_Xigu_WP'
 local tick, pre, post, answer, veto, deferred, refused, transferCount, uiTicks, healthLock
 local keys, hooks, results = {}, {}, {}
+local held, rescueKeys = {}, nil
 local pawn = {
   IsValid = valid, GetAddress = function() return 1 end,
   GetFullName = function() return 'BP_Renewal_Hun /Game/Test.' .. level .. ':PersistentLevel.Player' end,
@@ -23,6 +24,7 @@ local pawn = {
   CharacterMovement = { StopMovementImmediately = noop, SetMovementMode = noop },
 }
 local pc = { Pawn = pawn, Player = pawn, IsValid = valid, GetFullName = function() return 'test pc' end }
+function pc:IsInputKeyDown(key) return held[key.KeyName] == true end
 local effects = {
   IsValid = valid, MakeEffectContext = noop,
   BP_ApplyGameplayEffectToSelf = function() healthLock = true end,
@@ -43,22 +45,6 @@ local sls = {
   end,
 }
 local function mock(methods) return setmetatable(methods, { __index = function() return noop end }) end
-local visible, failLoad, instances = true, false, {}
-local loader = { IsValid = valid }
-function loader:LoadLevelInstance(context, path, offset, rotation, out, name, class, temporary)
-  assert(context == pawn and path == '/Game/Maps/B01/PBZ_WP_ZhuLinGuWu' and veto)
-  assert(temporary and offset.X ~= 0 and rotation.Yaw == 0)
-  if failLoad then return nil end
-  out.bOutSuccess = true
-  local instance = {
-    offset = offset, IsValid = valid, IsLevelLoaded = valid, IsLevelVisible = function() return visible end,
-    SetShouldBeVisible = function(self, on) self.hidden = not on end,
-    SetShouldBeLoaded = function(self, on) self.unloaded = not on end,
-    SetIsRequestingUnloadAndRemoval = function(self, on) self.removed = on end,
-  }
-  instances[#instances + 1] = instance
-  return instance
-end
 local C, bosses, arenas = require('config'), require('bosses'), require('arenas')
 C.AllowUnmetBosses, C.Language = true, 'en'
 local cat = { regions = {}, byRow = {} }
@@ -110,11 +96,10 @@ local modules = {
   }),
 }
 local env = setmetatable({
-  os = { clock = function() return time end, time = os.time }, io = { open = noop },
+  os = { clock = function() return time end, time = os.time, date = os.date }, io = { open = noop },
   require = function(name) return modules[name] or require(name) end,
   print = function(s) if s:find('tick error', 1, true) then error(s) end end,
   StaticFindObject = function(path)
-    if path == '/Script/Engine.Default__LevelStreamingDynamic' then return loader end
     if path:find('AbilitySystemBlueprintLibrary') or path:find('GE_LockHealth') then return effects end
   end,
   FindAllOf = function(name) return name == 'BP_PlayerController_C' and {pc} or {} end,
@@ -123,11 +108,11 @@ local env = setmetatable({
   ExecuteInGameThread = function(fn) fn() end,
   RegisterHook = function(path, fn) hooks[path] = fn end,
   RegisterLoadMapPreHook = function(fn) pre = fn end, RegisterLoadMapPostHook = function(fn) post = fn end,
-  LoopInGameThreadWithDelay = function(ms, fn) if ms == 100 then tick = fn end end,
+  LoopInGameThreadWithDelay = function(ms, fn) if ms == 100 then tick = fn elseif ms == 30 then rescueKeys = fn end end,
 }, { __index = _G })
 -- The assistance hooks live in a separate module with its own environment.
+modules.rescue = assert(loadfile('Scripts/rescue.lua', 't', env))()
 modules.encounters = assert(loadfile('Scripts/encounters.lua', 't', env))()
-modules.hometown = assert(loadfile('Scripts/hometown.lua', 't', env))()
 modules.outlaw = assert(loadfile('Scripts/outlaw.lua', 't', env))()
 modules.guardians = assert(loadfile('Scripts/guardians.lua', 't', env))()
 assert(loadfile('Scripts/main.lua', 't', env))()
@@ -168,7 +153,7 @@ transferCount, uiTicks = 0, 0
 chooseRush(nil)
 local rush = S.rush
 assert(#rush.rows == 56, #rush.rows)
-assert(#bell.bossEntries(home) == 2)
+assert(#bell.bossEntries(home) == 0)
 for _, row in ipairs(rush.rows) do assert(row ~= young and row ~= adult) end
 for i = 1, 56 do
   local tr = S.trip
@@ -227,6 +212,28 @@ for _, row in ipairs({ leng, meng }) do
 end
 post()
 print('PASS regional Red, Leng Tu allies and Lady Inanis, unrelated boss unchanged')
+
+do
+  local real, cleared = S.bellReturn, false
+  local origin = {bell='Bell_A',lvl='PBZ_Xigu_WP',x=1,y=2,z=3,yaw=4,returnPath='mock'}
+  S.bellReturn = {
+    lookup = function(_, subsystem, current)
+      assert(subsystem==sls and current=='PBZ_Fujizhilin_WP')
+      return origin
+    end,
+    clear = function(o) assert(o==origin); cleared=true end,
+  }
+  level, S.checkReturn = 'PBZ_Fujizhilin_WP', time
+  step(1)
+  assert(S.trip.origin==origin and S.trip.phase=='return-fade' and veto and not cleared)
+  step(0.7)
+  assert(S.trip.phase=='return-loading' and level==origin.lvl and not cleared)
+  step(2.2)
+  assert(not S.trip and not veto and cleared)
+  step(11)
+  S.bellReturn = real
+  print('PASS automatic load recovery uses return-only transfer and clears after arrival')
+end
 
 level, refused, answer = 'PBZ_Xigu_WP', true, nil
 chooseRush(nil)
@@ -294,6 +301,30 @@ assert(refills == 3 and S.trip.rushDone)
 assert(results[#results][1] == 'rush:all|story+refill')
 modules.records.key = priorKey
 post()
+do
+  local score, count
+  modules.records.submitScore = function(key, n) score, count = key, n end
+  modules.records.key = function(id, diff) return id .. '|' .. diff end
+  for i=1,2 do
+    local menu = bell.challengeItems()
+    menu[#menu-1].fn()
+    assert(#choices == 2 and back == bell.showChallenges and not S.rush)
+    local before = refills
+    choices[i].fn()
+    local r = S.rush
+    assert(r.endless and r.refill == (i == 2))
+    for _, row in ipairs(r.rows) do assert(row ~= young and row ~= adult) end
+    advance()
+    assert(refills == before+i-1 and r.i == 2)
+    r.i = #r.rows
+    win()
+    assert(score == (i == 2 and 'endless|story+refill' or 'endless|story') and count == #r.rows)
+    assert(refills == before+2*(i-1))
+    post()
+  end
+  modules.records.key, modules.records.submitScore = priorKey, nil
+  print('PASS Endless medicine choices, score separation and roster')
+end
 S.recovery.refillMedicine = originalRefill
 print('PASS optional regional and All Bosses refills, final victory and unchanged carry-over mode')
 
@@ -410,6 +441,30 @@ print('PASS Scavenger starts in individual replay and rush with intro and progre
 
 -- Run the real combat tick against the ice arena and a borrowed arena.
 local fightTick = upvalue(tick, 'TICKS')[3][2]
+do
+  local getBar = upvalue(tick, 'TICKS')[5][2]
+  local oldUI, oldEnc = modules.ui.xueBar, S.entourage
+  local display, hidden
+  modules.ui.xueBar = function(controller, name, hp)
+    if controller then display=hp else hidden=true end
+  end
+  S.entourage = assert(loadfile('Scripts/entourage.lua','t',env))()
+  local oldTrip, oldFight = S.trip, S.fight
+  S.trip, S.fight = {phase='fight',pendingIntro=true}, {row=S.entourage.xue}
+  getBar()
+  assert(not display)
+  S.trip.pendingIntro = nil
+  getBar()
+  assert(display==1)
+  S.fight={row=S.entourage.xue,pool={left=678,max=1000},replacement=true}
+  getBar()
+  assert(display==0.678 and not hidden)
+  S.fight=nil
+  getBar()
+  assert(hidden and not S.xueBar)
+  modules.ui.xueBar, S.entourage, S.trip, S.fight = oldUI, oldEnc, oldTrip, oldFight
+  print('PASS Xue encounter bar opens after intro, survives body gaps and closes on exit')
+end
 local ice = 'BP_Monster_QiShu_Bing'
 a, scene = arenas[ice], 'clear'
 local function at(x, y) return { X = a.x + x, Y = a.y + y, Z = a.z + 100 } end
@@ -595,15 +650,48 @@ do
   arena.releaseFrozen()
   assert(not story.bHidden and story.ai.bAIStarted and story.collision and story.CustomTimeDilation==0.75)
   assert(not late.bHidden and not late.ai.bAIStarted and not late.collision)
+  print('PASS Leng Tu story copy, late spawn, reactivation, summoner, puppets and restoration')
+
+  -- Flame's disciples can cross the 40 m summon cutoff during the final dance.
+  -- Use real removal so a hidden, collisionless survivor fails the test.
+  post()
+  local flame = 'BP_Monster_LionDancer'
+  local dance = flame .. '_P2'
+  a, cast, registry = arenas[flame], {}, {}
+  modules.find.actors = function(cls) return cls == '/Script/ProjectPBZ.PBZCharacter' and cast or {} end
+  modules.arena.removeActor = arena.removeActor
+  local trip = {startRow=flame, row=dance, arena=a, phase='fight', engagedAt=time-100, wallR=7870, preChars={}}
+  local master = { K2_GetActorLocation=function() return at(0,0) end }
+  S.trip, S.fight = trip, {row=dance, cls=dance..'_C', startedAt=time-100, bossAddr=master}
+  local disciples = {}
+  for i, variant in ipairs({'HouHouHou','HaHaHa_Sword','HeiHeiHei_LingGu','HengHengHeng_FengChe','WuWuWu_Special','WaWaWa_Ice'}) do
+    disciples[i] = makeActor(801+i, 'BP_Monster_DaTouWaWa_'..variant..'_C', 4500)
+  end
+  local bystander = makeActor(808, 'BP_Monster_DaTouWaWa_HouHouHou_C', 4500)
+  trip.preChars[808] = true
+  local stray = makeActor(809, 'BP_Monster_Dog_C', 4500)
+  clear(trip)
+  assert(bystander.bHidden and stray.bHidden)
+  for _, o in ipairs(disciples) do
+    assert(not o.bHidden and o.collision and o.ai.bAIStarted, o:GetFullName())
+  end
+  cast = {disciples[1]}
+  clear(trip)
+  assert(not cast[1].bHidden and cast[1].collision, 'last disciple must stay executable')
+  upvalue(clear, 'sweepArena')(a, trip, true)
+  assert(cast[1].bHidden and not cast[1].collision, 'retry must clear old disciples')
+  trip.row, S.fight.row, S.fight.cls = flame, flame, flame..'_C'
+  local outsider = makeActor(810, 'BP_Monster_DaTouWaWa_HouHouHou_C', 4500)
+  clear(trip)
+  assert(outsider.bHidden, 'phase one must still clear unrelated enemies')
+  a = arenas[leng]
   modules.find.actors, modules.find.keep, modules.find.get = oldActors, oldKeep, oldGet
   modules.arena.holdLengTu, modules.arena.removeActor = nil, nil
 end
-print('PASS Leng Tu story copy, late spawn, reactivation, summoner, puppets and restoration')
+print('PASS Final Dance disciples, last survivor, story enemies and retry cleanup')
 
--- Both hometown fights use the same temporary map with different local spawns.
 post()
 cat.byRow.BP_Monster_ZuoShang_P2 = { row = 'BP_Monster_ZuoShang_P2' }
-local homeTransfers, spawned = transferCount, nil
 modules.arena.closeFogDoors = function() return 0 end
 local bellSpot = { X = 1000, Y = 2000, Z = 300 }
 destination = bellSpot
@@ -613,9 +701,7 @@ env.StaticFindObject = function(path)
   return oldStatic(path)
 end
 function collision:BeginDeferredActorSpawnFromClass()
-  return { IsValid = valid, K2_DestroyActor = noop, BeginAsyncSpawn = function(_, ref, transform)
-    spawned = { row = ref, location = transform.Translation }
-  end }
+  return { IsValid = valid, K2_DestroyActor = noop, BeginAsyncSpawn = noop }
 end
 collision.FinishSpawningActor = noop
 bosses.enemyClassRef = function(r) return r end
@@ -623,58 +709,157 @@ function collision:Conv_SoftClassReferenceToString(ref)
   return { ToString = function() return 'Test.' .. ref .. '_C' end }
 end
 local function tripStep(dt) time = time + dt; tripTick() end
-local function loadHome(r)
-  local raw, tr = arenas[r], S.trip
-  a, visible, scene, spawned = tr.arena, false, 'clear', nil
-  assert(raw.lvl == 'PBZ_WP_ZhuLinGuWu' and tr.total == 1 and tr.row == r)
-  assert(a.hometown and a.id == raw.id and a.lvl == level and a.id ~= arenas.BP_Monster_ChiLian.id)
-  tripStep(0.7); tripStep(0.6)
-  local instance = tr.homeLevel
-  assert(instance and instance == instances[#instances] and tr.phase == 'streaming')
-  assert(a.x == raw.x + instance.offset.X and a.y == raw.y and a.z == raw.z)
-  tripStep(12)
-  assert(not tr.homeEntered and destination.X == bellSpot.X and not spawned and veto)
-  visible, scene = true, 'void'
-  tripStep(0.1); tripStep(11)
-  assert(not tr.homeEntered and destination.X == bellSpot.X and not spawned)
-  scene = 'clear'
-  tripStep(2)
-  assert(tr.phase == 'settle' and tr.homeEntered and not tr.pendingIntro)
-  assert(spawned.row == r and spawned.location.X == a.x and spawned.location.Y == a.y)
-  assert(math.abs(destination.X - a.x) < 2000 and S.fight.arena == a)
-  S.fight.bossAddr = boss
-  tripStep(1)
-  assert(tr.phase == 'fight' and veto)
-  return instance
+do
+  local originalFirst, originalStatic, previousLevel = modules.find.first, env.StaticFindObject, level
+  local function text(v) return {ToString=function() return v end} end
+  local active, switches = true, 0
+  local manager = {RecentlyInteractedBellID=text('Bell_A'), SaveBellID=text('Bell_A'),
+    IsBellActivated=function(_,name) return active and name=='Bell_A' end,
+    GetLevelNameFromBellID=function() return text('PBZ_Xigu_WP') end}
+  local dt = {IsValid=valid, ForEachRow=function(_,fn)
+    fn('A',{BellID=text('Bell_A'), TeleportTransform={Translation=bellSpot,Rotation={X=0,Y=0,Z=0,W=1}}})
+  end}
+  local function class(name)
+    return {IsValid=valid,GetFName=function() return text(name) end,GetAddress=function() return name end}
+  end
+  local current, adultClass = class('BP_Renewal_Hun_Young_C'), class('BP_Renewal_Hun_C')
+  local roles = {SwitchRole=function(_, old, new)
+    assert(old==pawn and new==adultClass)
+    switches, current = switches+1, new
+    return pawn
+  end, SetCurrentPlayerClass=function(_,new) assert(new==adultClass) end}
+  pawn.GetClass = function() return current end
+  modules.find.first=function(n)
+    if n=='BellManager' then return manager end
+    if n=='EventPipelineManager' then return roles end
+    return originalFirst(n)
+  end
+  env.StaticFindObject=function(path)
+    if path:find('DT_BellData') then return dt end
+    if path:find('BP_Renewal_Hun%.BP_Renewal_Hun_C') then return adultClass end
+    return originalStatic(path)
+  end
+  level, time = 'PBZ_Xigu_WP', time+1
+  held = {}; rescueKeys()
+  held = {RightAlt=true,K=true,N=true}; rescueKeys(); rescueKeys()
+  assert(switches==1 and not S.rescueWarning)
+  held = {}; rescueKeys()
+  held = {LeftAlt=true,K=true,N=true}; rescueKeys()
+  assert(switches==1)
+  held = {}; rescueKeys()
+  destination, active = {X=50,Y=20,Z=30}, false
+  held = {LeftAlt=true,K=true,L=true}; rescueKeys()
+  assert(destination.X==50 and not S.landing)
+  active, held = true, {}; rescueKeys()
+  chooseRush(first)
+  S.trip.phase = 'fight'
+  S.fight = {row=S.trip.row, bossAddr=nil}
+  held = {LeftAlt=true,K=true,L=true}; rescueKeys()
+  assert(not S.rescueWarning and not S.trip and not S.fight and not S.rush and not veto)
+  assert(destination.X==bellSpot.X and destination.Z==bellSpot.Z+95 and S.landing.held)
+  S.landing, held = nil, {}
+  rescueKeys()
+  level='PBZ_Fujizhilin_WP'
+  held = {RightAlt=true,K=true,L=true}; rescueKeys()
+  assert(S.trip.phase=='return-fade')
+  step(0.1); step(2.1); step(11)
+  assert(level=='PBZ_Xigu_WP' and not S.trip and not S.rescueWarning)
+  held, modules.find.first, env.StaticFindObject, level = {}, originalFirst, originalStatic, previousLevel
+  pawn.GetClass = nil
+  post()
+  print('PASS role restoration, activation check, immediate rush exit and cross-region rescue')
 end
-local function land(instance)
-  a = { x = bellSpot.X, y = bellSpot.Y, z = bellSpot.Z }
-  assert(S.trip.phase == 'return-fade' and not instance.removed and veto)
-  tripStep(0.6); tripStep(1.2); tripStep(1.2)
-  assert(destination.X == bellSpot.X and destination.Y == bellSpot.Y)
-  assert(instance.hidden and instance.unloaded and instance.removed)
+do
+  local oldRefill, oldStatic = S.refillMedicine, env.StaticFindObject
+  local oldSpawn = collision.BeginDeferredActorSpawnFromClass
+  local oldLevels = C.DifficultyLevels
+  C.DifficultyLevels = {{id='story',hp=1,poise=1,dmg=1},{id='inferno',hp=12,poise=8,dmg=6}}
+  S.refillMedicine = noop
+  local wu = 'BP_Monster_WuLengShuang'
+  local testRegion = {id='test',name='test',bosses={{row=wu,name='Wu'},{row=chief,name='Chief'}}}
+  local function attributes()
+    local values = {IsValid=valid}
+    for name,value in pairs({Health_Max=40000,Health=40000,Health_Min=0,Attack=250,Shachi_Max=1000,Shachi=1000,ShachiAttack=200}) do
+      values[name]={CurrentValue=value}
+    end
+    return values
+  end
+  local enemy, ready, writes = nil, false, 0
+  function collision:BeginDeferredActorSpawnFromClass()
+    return {IsValid=valid,K2_DestroyActor=noop,BeginAsyncSpawn=function(self,ref)
+      enemy={IsValid=valid, GetAddress=function(obj) return obj end, AttributeSetBase=attributes(),
+        GetClass=function() return {GetFName=function() return {ToString=function() return ref..'_C' end} end} end,
+        K2_GetActorLocation=function() return {X=a.x,Y=a.y,Z=a.z} end}
+      self.SpawnedAI=enemy
+    end}
+  end
+  env.StaticFindObject=function(path)
+    if ready then
+      if path:find('Default__AttributeUtils') then
+        return {IsValid=valid, ModifyCharacterAttributeValue=function(_,actor,attr,op,value)
+          assert(actor==enemy and op==3)
+          writes = writes+1
+          actor.AttributeSetBase[attr].CurrentValue=value
+        end}
+      end
+      local attr = path:match('GE_MA_(.-)_1_Override')
+      if attr then return {IsValid=valid,Modifiers={ForEach=function(_,cb)
+        cb(1,{get=function() return {Attribute=attr} end})
+      end}} end
+    end
+    return oldStatic(path)
+  end
+  time, a, scene = time+2, arenas[wu], 'clear'
+  bell.difficultyItem().fn()
+  chooseRush(testRegion)
+  local r = S.rush
+  assert(r.difficulty.id=='inferno')
+  S.trip.phase='fight'
+  keys.F8()
+  assert(S.fight and S.fight.row==wu and S.rush==r)
+  combat(0.2)
+  assert(enemy.AttributeSetBase.Health_Max.CurrentValue==40000 and not S.fight.scaled)
+  ready=true
+  combat(0.3)
+  local att=enemy.AttributeSetBase
+  assert(S.fight.scaled and att.Health_Max.CurrentValue==480000 and att.Health.CurrentValue==480000)
+  assert(att.Shachi_Max.CurrentValue==8000 and att.Attack.CurrentValue==1500 and att.ShachiAttack.CurrentValue==1200)
+  att.Health.CurrentValue=240000
+  local count = writes
+  combat(0.8)
+  assert(writes==count and att.Health.CurrentValue==240000)
+  enemy.AttributeSetBase=attributes()
+  combat(0.8)
+  assert(enemy.AttributeSetBase.Health_Max.CurrentValue==480000 and enemy.AttributeSetBase.Health.CurrentValue==240000)
+  local sample = attributes()
+  sample.Health_Max.CurrentValue=200000
+  S.captureStory(wu,{AttributeSetBase=sample})
+  assert(enemy.AttributeSetBase.Health_Max.CurrentValue==2400000)
+  assert(enemy.AttributeSetBase.Health.CurrentValue==1200000)
+  combat(0.8)
+  assert(enemy.AttributeSetBase.Health.CurrentValue==1200000)
+  S.fight=nil
+  advance()
+  assert(S.rush==r and r.i==2 and S.trip.startRow==chief and r.difficulty.id=='inferno')
+  S.trip.phase='fight'
+  keys.F8(); combat(0.2)
+  assert(enemy.AttributeSetBase.Health_Max.CurrentValue==480000)
+  post()
+  bell.difficultyItem().fn()
+  S.storyStats[wu]=nil
+  S.refillMedicine, env.StaticFindObject, collision.BeginDeferredActorSpawnFromClass, C.DifficultyLevels = oldRefill, oldStatic, oldSpawn, oldLevels
+  print('PASS F8 rush scaling with missing config, late resets, preserved damage and next boss')
 end
-chooseRush(home)
-local one = loadHome(young)
-S.fight = nil
-win(); tripStep(3.1); land(one)
-assert(S.rush.i == 2 and S.rush.acc == 2 and S.rush.hits == 1 and veto)
-local two = loadHome(adult)
-assert(two ~= one)
-keys.F7(); land(two)
-assert(not S.trip and not veto and transferCount == homeTransfers)
-failLoad = true
-bell.onPick(adult)
-tripStep(0.7); tripStep(0.6)
-assert(S.trip.phase == 'return-fade' and not S.trip.homeEntered and transferCount == homeTransfers)
-tripStep(0.6); tripStep(1.2); tripStep(1.2)
-assert(not S.trip and not veto)
+for _, row in ipairs({young, adult}) do
+  bell.onPick(row)
+  assert(not S.trip and not arenas[row])
+end
 bell.onPick('BP_Monster_ChiLian')
-assert(S.trip.arena.id == 'ChiLian_Seq034' and not S.trip.arena.hometown)
+assert(S.trip.arena.id == 'ChiLian_Seq034')
 post()
 bell.onPick('BP_Monster_ZuoShang_Ending')
 assert(S.trip.arena.lvl == 'PBZ_Duanhun_WP' and S.trip.total == 2)
-print('PASS both hometown spawns, safe entry, rush progression, exit, failed load, Bai Chilian and finale')
+print('PASS prologue removed, Bai Chilian and finale')
 
 post()
 local outlaw = 'BP_Monster_JingYe'
@@ -741,7 +926,8 @@ S.fight.bossAddr, S.fight.base = rider, S.statsOf(rider)
 tripStep(1)
 assert(S.trip.phase == 'fight' and rider.AttributeSetBase.Health.CurrentValue == 2000 and S.fight.hp0 == 2000)
 local applied = 0
-S.multiplyAttrs = function() applied = applied + 1 end
+local originalWrite = S.writeStat
+S.writeStat = function() applied = applied + 1 end
 S.fight.dormant = false
 rider.AttributeSetBase.Health.CurrentValue = 850
 S.captureStory(outlaw, { AttributeSetBase = stats(0) })
@@ -749,6 +935,7 @@ S.captureStory(outlaw, { AttributeSetBase = stats(600) })
 assert(not S.storyStats[outlaw])
 S.captureStory(outlaw, { AttributeSetBase = stats(2200) })
 assert(S.storyStats[outlaw].hp == 2200 and applied == 0 and rider.AttributeSetBase.Health.CurrentValue == 850)
+S.writeStat = originalWrite
 local firstSpawn = replay
 S.refillMedicine = noop
 available = false
@@ -844,6 +1031,80 @@ do
   modules.find.actors, modules.arena.removeActor = originalActors, oldRemove
 end
 print('PASS Jing Ye mount selection, idle horse removal, dismount, mount swap and collision restoration')
+
+-- Exercise the actual result checks after Red joins. A bad sample must not
+-- despawn both actors, promote Red early, or record a victory.
+post()
+do
+  local sword, red = 'BP_Monster_HuaShan_JianOu', S.encounters.redRow
+  local options = upvalue(upvalue(fightTick, 'checkFloor'), 'OPT')
+  local oldHitless, oldAttrs, oldRemove = options.hitless, pawn.AttributeSetBase, modules.arena.removeActor
+  local oldLock, oldTester = S.lockOn, S.tester
+  local function attributes()
+    return {IsValid=valid, Health={CurrentValue=700}, Health_Min={CurrentValue=1}, Health_Max={CurrentValue=1000}}
+  end
+  local function start()
+    post()
+    options.hitless, S.lockOn, S.tester = false, true, false
+    pawn.AttributeSetBase = attributes()
+    local tr = {row=sword, startRow=chief, support=true, phase='fight', idx=2, pawnAddr=1,
+      arena=arenas[sword], clock={acc=33}, phaseStartAcc=30, hits=0}
+    local function entry(row)
+      local actor = {IsValid=valid, AttributeSetBase=attributes()}
+      return {row=row, cls=row..'_C', bossAddr=actor, startedAt=time-3}
+    end
+    local leader, partner = entry(sword), entry(red)
+    leader.mates = {partner}
+    S.trip, S.fight = tr, leader
+    return tr, leader, partner, pawn.AttributeSetBase
+  end
+  modules.arena.removeActor = function(actor) actor.removed = true end
+  local tr, leader, partner, hp = start()
+  combat(0.1)
+  hp.Health_Min.CurrentValue = 700
+  combat(0.1); combat(0.6); combat(1.4)
+  assert(S.fight == leader and not tr.resultPrompt and not leader.bossAddr.removed and not partner.bossAddr.removed,
+    'a raised minimum at 700 HP ended Seven-Stars')
+  hp.Health_Min.CurrentValue, hp.Health.CurrentValue = 0.01, 0.01
+  combat(0.1)
+  pawn.AttributeSetBase = nil
+  combat(0.6)
+  pawn.AttributeSetBase = hp
+  combat(0.1)
+  assert(S.fight == leader, 'premature defeat')
+  combat(0.5)
+  assert(tr.phase == 'lost' and tr.resultPrompt and leader.bossAddr.removed and partner.bossAddr.removed)
+  tr, leader, partner, hp = start()
+  -- The mock ability component has no tag reader, as on a failed UE4SS read.
+  leader.hadTags, partner.hadTags = true, true
+  combat(0.1); combat(0.6); combat(1.4)
+  assert(S.fight == leader and not leader.deadAt and not partner.down and not tr.resultPrompt,
+    'missing combat tags ended Seven-Stars with both bosses alive')
+  leader.diedEvent = true
+  combat(0.1); combat(0.6)
+  assert(S.fight == leader and leader.bossAddr == partner.bossAddr and not leader.deadAt, 'Red should fight on')
+  leader.diedEvent = true
+  combat(0.1); combat(0.4)
+  assert(tr.phase == 'won' and tr.resultPrompt and not S.fight)
+  tr, leader, partner, hp = start()
+  partner.hadTags = true
+  partner.bossAddr.AttributeSetBase.Health.CurrentValue = 0
+  combat(0.1); combat(0.6)
+  assert(partner.down and S.fight == leader and not tr.resultPrompt, 'Chief should fight on without Red')
+  leader.diedEvent = true
+  combat(0.1); combat(0.4)
+  assert(tr.phase == 'won' and tr.resultPrompt and not S.fight)
+  tr, leader, partner, hp = start()
+  options.hitless = true
+  combat(0.1)
+  tr.impactDamage, hp.Health.CurrentValue = true, 600
+  combat(0.1)
+  assert(tr.phase == 'lost' and tr.hits == 1 and tr.resultPrompt)
+  post()
+  options.hitless, pawn.AttributeSetBase, modules.arena.removeActor = oldHitless, oldAttrs, oldRemove
+  S.lockOn, S.tester = oldLock, oldTester
+end
+print('PASS Seven-Stars raised HP floor, missing tags, Red handoff, victory, defeat and Hitless')
 
 post()
 do
@@ -953,8 +1214,8 @@ do
       end
     end
     assert(table.concat(queue(group)) == table.concat(rows))
-    assert(table.concat(queue(cat.regions[6])) == young .. adult)
-    for i = 1, #chapters do
+    assert(#cat.regions == 6 and group == cat.regions[6] and not cat.byRow[young] and not cat.byRow[adult])
+    for i = 1, #chapters - 1 do
       for _, e in ipairs(bell.bossEntries(cat.regions[i])) do assert(not e.start:find('MoTian')) end
     end
     assert(table.concat(queue()) == table.concat(expected))
@@ -1194,6 +1455,99 @@ do
       Mesh = {IsValid = valid, IsVisible = valid} }
   end
   modules.find.actors = function(class) return class:find('BP_Seq_Hun') and cast or {} end
+  -- Only the interactive ending may compensate for a slow clock carried
+  -- across the kill or a completed prompt. Never change the world's speed.
+  do
+    local oldStatic, oldLoop = env.StaticFindObject, env.LoopInGameThreadWithDelay
+    local scale, rate, input, writes, worldWrites
+    local clock = {IsValid = valid, GetGlobalTimeDilation = function() return scale end,
+      SetGlobalTimeDilation = function() worldWrites = true end}
+    local section = {QTEData = {Type = 1}}
+    local track = {IsValid = valid, Sections = array({section}), GetClass = function()
+      return {GetFName = function() return {ToString = function() return 'QTETrack' end} end}
+    end}
+    local seq = {IsValid = valid, MovieScene = {Tracks = array({track})}}
+    env.StaticFindObject = function(path)
+      if path:find('Seqs024%-Goal') then return seq end
+      if path:find('Default__GameplayStatics') then return clock end
+      if path:find('MovieSceneSectionExtensions') then
+        return {IsValid = valid, GetStartFrameSeconds = function() return 3 end,
+          GetEndFrameSeconds = function() return 4 end}
+      end
+      return oldStatic(path)
+    end
+    env.LoopInGameThreadWithDelay = function(_, fn) input = fn end
+    function sequence:GetPlayRate() return rate end
+    function sequence:SetPlayRate(value) rate, writes = value, writes + 1 end
+    local function start(dilation, info)
+      cast, view, destination, frame, paused = {}, pawn, {X=0}, 0, false
+      scale, rate, writes, input = dilation, 1, 0, nil
+      return assert(cut.play(info or cut.byNumber('s024-Goal'), nil, pawn))
+    end
+    local function advance(h, seconds)
+      for i = 1, math.floor(seconds * 10) do
+        time = time + 0.1
+        if not paused then frame = frame + 3 * scale * rate end
+        cut.tick(h)
+      end
+    end
+    local h = start(0.5)
+    advance(h, 1.5)
+    assert(rate == 2 and scale == 0.5 and writes == 1, 'inherited slowdown not compensated')
+    scale = 1
+    advance(h, 0.1)
+    assert(rate == 1 and writes == 2, 'compensation survived combat slowdown')
+    cut.cleanup(h)
+    h = start(0.5)
+    advance(h, 0.3)
+    scale = 1
+    advance(h, 1)
+    assert(writes == 0, 'corrected a brief hit stop')
+    cut.cleanup(h)
+    h = start(0.5)
+    paused = true
+    advance(h, 1)
+    assert(writes == 0 and paused, 'resumed a pause')
+    cut.cleanup(h)
+    h = start(0.5)
+    frame = 12 -- the player has already accounted for the slower clock
+    advance(h, 0.8)
+    assert(writes == 0, 'accelerated real-time playback')
+    cut.cleanup(h)
+    h = start(0.5)
+    advance(h, 1)
+    rate, scale = 0.75, 1
+    advance(h, 0.2)
+    assert(rate == 0.75 and writes == 1, 'overwrote a new native rate')
+    cut.cleanup(h)
+    h = start(1)
+    advance(h, 1.5)
+    assert(writes == 0)
+    frame, rate = 96, 0.25
+    assert(not input() and h.qte)
+    advance(h, 1.5)
+    assert(rate == 0.25 and writes == 0, 'changed active prompt')
+    held.LeftMouseButton = true
+    assert(not input() and not h.qte and h.finaleIndex == 2)
+    held.LeftMouseButton = nil
+    advance(h, 1.5)
+    assert(rate == 1 and writes == 1, 'slow prompt rate survived success')
+    scale = 0.5
+    advance(h, 2)
+    assert(writes == 1, 'changed a later cinematic time effect')
+    cut.cleanup(h)
+    h = start(0.5)
+    cut.skip(h)
+    advance(h, 0.1)
+    assert(h.skipped and writes == 0)
+    cut.cleanup(h)
+    h = start(0.5, {path='test', ending=true})
+    advance(h, 1.5)
+    assert(writes == 0 and not worldWrites, 'changed another ending or the game clock')
+    cut.cleanup(h)
+    env.StaticFindObject, env.LoopInGameThreadWithDelay = oldStatic, oldLoop
+    print('PASS Zuo Shang finale speed, prompt handoff, skip and other endings')
+  end
   modules.arena.gateOnPath = function(_, x) return mode == 'gate' and x == a.x + 800 end
   local lineTrace = collision.LineTraceSingleByProfile
   function collision:LineTraceSingleByProfile(p, from, to, ...)

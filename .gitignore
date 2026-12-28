@@ -6,6 +6,7 @@
 /performance.request
 /records.txt
 /records.txt.tmp
+/pending-return-*.txt
 /story_stats.txt
 /dev.txt
 /Scripts/dev.lua

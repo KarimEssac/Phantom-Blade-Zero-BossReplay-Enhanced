@@ -122,6 +122,7 @@ function M.build(language)
     if row.bIsBoss then
       local rowName = tostring(name)
       local mapId = str(row.OwnMapID)
+      if mapId == 'ZhuLinGuWu' then return end
       local display = locText(row.EnemyName)
       local hans = str(row.Enemy_CH_Hans_Name)
       local boss = {
